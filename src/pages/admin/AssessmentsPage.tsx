@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { AdminLayout } from '@/components/admin/AdminLayout';
 import { DataTable } from '@/components/admin/DataTable';
 import { StatusBadge } from '@/components/admin/StatusBadge';
@@ -20,16 +21,9 @@ interface Assessment {
   status: 'active' | 'inactive';
 }
 
-const initialAssessments: Assessment[] = [
-  { id: '1', title: 'Full IELTS Mock Test', type: 'Full Test', duration: '2h 45m', price: '$49', status: 'active' },
-  { id: '2', title: 'Speaking Practice', type: 'Speaking', duration: '15m', price: '$15', status: 'active' },
-  { id: '3', title: 'Writing Task 1 & 2', type: 'Writing', duration: '1h', price: '$25', status: 'active' },
-  { id: '4', title: 'Listening Practice', type: 'Listening', duration: '40m', price: '$20', status: 'inactive' },
-  { id: '5', title: 'Reading Comprehension', type: 'Reading', duration: '1h', price: '$20', status: 'active' },
-];
-
 const AssessmentsPage = () => {
-  const [assessments, setAssessments] = useState<Assessment[]>(initialAssessments);
+  const navigate = useNavigate();
+  const [assessments, setAssessments] = useState<Assessment[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingAssessment, setEditingAssessment] = useState<Assessment | null>(null);
@@ -122,9 +116,13 @@ const AssessmentsPage = () => {
             <h1 className="text-3xl font-bold text-foreground">Mock Assessments</h1>
             <p className="text-muted-foreground mt-1">Manage your IELTS mock tests</p>
           </div>
+          <Button onClick={() => navigate('/admin/assessments/create')}>
+            <Plus className="w-4 h-4 mr-2" />
+            Add Assessment
+          </Button>
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
-              <Button onClick={() => { setEditingAssessment(null); setFormData({ title: '', type: '', duration: '', price: '', description: '' }); }}>
+              <Button className="hidden">
                 <Plus className="w-4 h-4 mr-2" />
                 Add Assessment
               </Button>

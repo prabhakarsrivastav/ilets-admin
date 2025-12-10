@@ -7,11 +7,14 @@ import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 import LoginPage from "./pages/admin/LoginPage";
+import SignupPage from "./pages/admin/SignupPage";
 import DashboardPage from "./pages/admin/DashboardPage";
 import AssessmentsPage from "./pages/admin/AssessmentsPage";
+import CreateAssessmentPage from "./pages/admin/CreateAssessmentPage";
 import BookingsPage from "./pages/admin/BookingsPage";
 import UsersPage from "./pages/admin/UsersPage";
 import RolesPage from "./pages/admin/RolesPage";
+import SubmissionsPage from "./pages/admin/SubmissionsPage";
 
 const queryClient = new QueryClient();
 
@@ -44,6 +47,11 @@ const AppRoutes = () => {
           <LoginPage />
         </PublicRoute>
       } />
+      <Route path="/admin/signup" element={
+        <PublicRoute>
+          <SignupPage />
+        </PublicRoute>
+      } />
       <Route path="/admin" element={
         <ProtectedRoute>
           <DashboardPage />
@@ -52,6 +60,11 @@ const AppRoutes = () => {
       <Route path="/admin/assessments" element={
         <ProtectedRoute>
           <AssessmentsPage />
+        </ProtectedRoute>
+      } />
+      <Route path="/admin/assessments/create" element={
+        <ProtectedRoute>
+          <CreateAssessmentPage />
         </ProtectedRoute>
       } />
       <Route path="/admin/bookings" element={
@@ -67,6 +80,11 @@ const AppRoutes = () => {
       <Route path="/admin/roles" element={
         <ProtectedRoute>
           <RolesPage />
+        </ProtectedRoute>
+      } />
+      <Route path="/admin/submissions" element={
+        <ProtectedRoute>
+          <SubmissionsPage />
         </ProtectedRoute>
       } />
       <Route path="*" element={<NotFound />} />

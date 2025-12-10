@@ -9,7 +9,8 @@ import {
   LogOut,
   GraduationCap,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Send
 } from 'lucide-react';
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
@@ -19,12 +20,17 @@ const navItems = [
   { title: 'Mock Assessments', url: '/admin/assessments', icon: FileText },
   { title: 'Bookings', url: '/admin/bookings', icon: Calendar },
   { title: 'Users', url: '/admin/users', icon: Users },
+  { title: 'Submissions', url: '/admin/submissions', icon: Send },
   { title: 'Roles', url: '/admin/roles', icon: Shield },
 ];
 
-export const AdminSidebar = () => {
+interface AdminSidebarProps {
+  collapsed: boolean;
+  setCollapsed: (collapsed: boolean) => void;
+}
+
+export const AdminSidebar = ({ collapsed, setCollapsed }: AdminSidebarProps) => {
   const { logout, user } = useAuth();
-  const [collapsed, setCollapsed] = useState(false);
 
   return (
     <aside 
@@ -36,9 +42,7 @@ export const AdminSidebar = () => {
       {/* Logo */}
       <div className="p-6 border-b border-border/50">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-primary/20 flex items-center justify-center">
-            <GraduationCap className="w-5 h-5 text-primary" />
-          </div>
+          <img src="/ekelogo.png" alt="EKE Logo" className="w-10 h-10 object-contain" />
           {!collapsed && (
             <div className="animate-fade-in">
               <h1 className="font-semibold text-foreground">IELTS Admin</h1>

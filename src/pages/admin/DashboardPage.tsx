@@ -4,12 +4,7 @@ import { DataTable } from '@/components/admin/DataTable';
 import { StatusBadge } from '@/components/admin/StatusBadge';
 import { FileText, Calendar, Users, TrendingUp } from 'lucide-react';
 
-const recentBookings = [
-  { id: '1', student: 'John Doe', assessment: 'Full IELTS Mock', date: '2024-01-15', status: 'confirmed' as const },
-  { id: '2', student: 'Jane Smith', assessment: 'Speaking Test', date: '2024-01-14', status: 'pending' as const },
-  { id: '3', student: 'Mike Johnson', assessment: 'Writing Task 2', date: '2024-01-14', status: 'completed' as const },
-  { id: '4', student: 'Sarah Williams', assessment: 'Listening Test', date: '2024-01-13', status: 'confirmed' as const },
-];
+const recentBookings: Array<{ id: string; student: string; assessment: string; date: string; status: 'confirmed' | 'pending' | 'completed' }> = [];
 
 const DashboardPage = () => {
   const columns = [
@@ -36,29 +31,29 @@ const DashboardPage = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           <StatsCard
             title="Total Assessments"
-            value={24}
-            change="12% from last month"
+            value={0}
+            change="0% from last month"
             trend="up"
             icon={FileText}
           />
           <StatsCard
             title="Active Bookings"
-            value={156}
-            change="8% from last week"
+            value={0}
+            change="0% from last week"
             trend="up"
             icon={Calendar}
           />
           <StatsCard
             title="Registered Users"
-            value={1240}
-            change="23% from last month"
+            value={0}
+            change="0% from last month"
             trend="up"
             icon={Users}
           />
           <StatsCard
             title="Completion Rate"
-            value="94%"
-            change="2% from last month"
+            value="0%"
+            change="0% from last month"
             trend="up"
             icon={TrendingUp}
           />

@@ -17,20 +17,10 @@ interface Booking {
   status: 'pending' | 'confirmed' | 'completed' | 'cancelled';
 }
 
-const bookingsData: Booking[] = [
-  { id: '1', student: 'John Doe', email: 'john@example.com', assessment: 'Full IELTS Mock', date: '2024-01-15', time: '10:00 AM', status: 'confirmed' },
-  { id: '2', student: 'Jane Smith', email: 'jane@example.com', assessment: 'Speaking Test', date: '2024-01-14', time: '2:30 PM', status: 'pending' },
-  { id: '3', student: 'Mike Johnson', email: 'mike@example.com', assessment: 'Writing Task 2', date: '2024-01-14', time: '9:00 AM', status: 'completed' },
-  { id: '4', student: 'Sarah Williams', email: 'sarah@example.com', assessment: 'Listening Test', date: '2024-01-13', time: '11:00 AM', status: 'confirmed' },
-  { id: '5', student: 'Alex Brown', email: 'alex@example.com', assessment: 'Reading Test', date: '2024-01-12', time: '3:00 PM', status: 'cancelled' },
-  { id: '6', student: 'Emily Davis', email: 'emily@example.com', assessment: 'Full IELTS Mock', date: '2024-01-12', time: '10:00 AM', status: 'completed' },
-  { id: '7', student: 'Chris Wilson', email: 'chris@example.com', assessment: 'Speaking Test', date: '2024-01-11', time: '4:00 PM', status: 'confirmed' },
-  { id: '8', student: 'Lisa Anderson', email: 'lisa@example.com', assessment: 'Writing Task 1', date: '2024-01-10', time: '1:00 PM', status: 'pending' },
-];
-
 const BookingsPage = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [bookingsData] = useState<Booking[]>([]);
 
   const filteredBookings = bookingsData.filter(booking => {
     const matchesSearch = 

@@ -1,4 +1,4 @@
-import { ReactNode } from 'react';
+import { ReactNode, useState } from 'react';
 import { AdminSidebar } from './AdminSidebar';
 
 interface AdminLayoutProps {
@@ -6,10 +6,12 @@ interface AdminLayoutProps {
 }
 
 export const AdminLayout = ({ children }: AdminLayoutProps) => {
+  const [collapsed, setCollapsed] = useState(false);
+
   return (
     <div className="min-h-screen bg-background">
-      <AdminSidebar />
-      <main className="ml-64 p-8 animate-fade-in">
+      <AdminSidebar collapsed={collapsed} setCollapsed={setCollapsed} />
+      <main className={`p-8 animate-fade-in transition-all duration-300 ${collapsed ? 'ml-20' : 'ml-64'}`}>
         {children}
       </main>
     </div>

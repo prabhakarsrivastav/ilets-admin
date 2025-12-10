@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -44,8 +44,8 @@ const LoginPage = () => {
       <div className="w-full max-w-md relative animate-scale-in">
         {/* Logo */}
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-primary/20 mb-4">
-            <GraduationCap className="w-8 h-8 text-primary" />
+          <div className="inline-flex items-center justify-center mb-4">
+            <img src="/ekelogo.png" alt="EKE Logo" className="w-16 h-16 object-contain" />
           </div>
           <h1 className="text-2xl font-bold text-foreground">IELTS Admin Portal</h1>
           <p className="text-muted-foreground mt-2">Sign in to manage mock assessments</p>
@@ -107,7 +107,10 @@ const LoginPage = () => {
           </form>
 
           <p className="text-center text-sm text-muted-foreground mt-6">
-            Demo: Use any email and password (min 6 chars)
+            Don't have an account?{' '}
+            <Link to="/admin/signup" className="text-primary hover:underline">
+              Sign up
+            </Link>
           </p>
         </div>
       </div>
