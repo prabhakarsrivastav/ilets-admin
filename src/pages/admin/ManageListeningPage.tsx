@@ -78,6 +78,30 @@ const questionTypes = [
 
 const ManageListeningPage = () => {
   const [content, setContent] = useState<ContentData | null>(null);
+
+  // Helper to get the correct audio URL for playback
+  const getAudioPlaybackUrl = (audioUrl: string) => {
+    if (!audioUrl) return '';
+    
+    // Cloudinary URLs are already absolute - use directly
+    if (audioUrl.includes('cloudinary.com') || audioUrl.includes('res.cloudinary')) {
+      return audioUrl;
+    }
+    
+    // Remove trailing slash from API URL to prevent double slashes
+    const baseUrl = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+    // If it's a relative path, prepend API URL
+    if (audioUrl.startsWith('/')) {
+      return `${baseUrl}${audioUrl}`;
+    }
+    // If it contains localhost, replace with production API URL
+    if (audioUrl.includes('localhost')) {
+      const path = audioUrl.replace(/https?:\/\/localhost:\d+/, '');
+      return `${baseUrl}${path}`;
+    }
+    // Otherwise return as-is (external URL)
+    return audioUrl;
+  };
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [activePart, setActivePart] = useState('1');
@@ -482,7 +506,7 @@ const ManageListeningPage = () => {
                   {part.audioUrl && (
                     <div className="flex items-center gap-3 p-3 bg-secondary/50 rounded-lg">
                       <audio controls className="flex-1 h-10">
-                        <source src={part.audioUrl.startsWith('/') ? `${import.meta.env.VITE_API_URL}${part.audioUrl}` : part.audioUrl} type="audio/mpeg" />
+                        <source src={getAudioPlaybackUrl(part.audioUrl)} type="audio/mpeg" />
                       </audio>
                     </div>
                   )}
