@@ -15,6 +15,8 @@ import BookingsPage from "./pages/admin/BookingsPage";
 import UsersPage from "./pages/admin/UsersPage";
 import RolesPage from "./pages/admin/RolesPage";
 import SubmissionsPage from "./pages/admin/SubmissionsPage";
+import FreeAssessmentsPage from "./pages/admin/FreeAssessmentsPage";
+import ManageListeningPage from "./pages/admin/ManageListeningPage";
 
 const queryClient = new QueryClient();
 
@@ -85,6 +87,16 @@ const AppRoutes = () => {
       <Route path="/admin/submissions" element={
         <ProtectedRoute>
           <SubmissionsPage />
+        </ProtectedRoute>
+      } />
+      <Route path="/admin/free-assessments" element={
+        <ProtectedRoute>
+          <FreeAssessmentsPage />
+        </ProtectedRoute>
+      } />
+      <Route path="/admin/manage-free-assessment/listening" element={
+        <ProtectedRoute>
+          <ManageListeningPage />
         </ProtectedRoute>
       } />
       <Route path="*" element={<NotFound />} />

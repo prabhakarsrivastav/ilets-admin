@@ -10,18 +10,31 @@ import {
   GraduationCap,
   ChevronLeft,
   ChevronRight,
-  Send
+  ChevronDown,
+  Send,
+  ClipboardList,
+  Settings,
+  Headphones,
+  BookOpen,
+  PenTool
 } from 'lucide-react';
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
 
 const navItems = [
   { title: 'Dashboard', url: '/admin', icon: LayoutDashboard },
+  { title: 'Free Assessment Submissions', url: '/admin/free-assessments', icon: ClipboardList },
   { title: 'Mock Assessments', url: '/admin/assessments', icon: FileText },
   { title: 'Bookings', url: '/admin/bookings', icon: Calendar },
   { title: 'Users', url: '/admin/users', icon: Users },
   { title: 'Submissions', url: '/admin/submissions', icon: Send },
   { title: 'Roles', url: '/admin/roles', icon: Shield },
+];
+
+const manageAssessmentItems = [
+  { title: 'Listening', url: '/admin/manage-free-assessment/listening', icon: Headphones },
+  { title: 'Reading', url: '/admin/manage-free-assessment/reading', icon: BookOpen, disabled: true },
+  { title: 'Writing', url: '/admin/manage-free-assessment/writing', icon: PenTool, disabled: true },
 ];
 
 interface AdminSidebarProps {
@@ -31,6 +44,7 @@ interface AdminSidebarProps {
 
 export const AdminSidebar = ({ collapsed, setCollapsed }: AdminSidebarProps) => {
   const { logout, user } = useAuth();
+  const [manageExpanded, setManageExpanded] = useState(false);
 
   return (
     <aside 
@@ -53,7 +67,7 @@ export const AdminSidebar = ({ collapsed, setCollapsed }: AdminSidebarProps) => 
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 p-4 space-y-1">
+      <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
         {navItems.map((item) => (
           <NavLink
             key={item.url}
@@ -69,6 +83,55 @@ export const AdminSidebar = ({ collapsed, setCollapsed }: AdminSidebarProps) => 
             {!collapsed && <span className="font-medium">{item.title}</span>}
           </NavLink>
         ))}
+
+        {/* Manage Free Assessment Section */}
+        <div className="pt-2">
+          <button
+            onClick={() => setManageExpanded(!manageExpanded)}
+            className={cn(
+              "flex items-center gap-3 px-4 py-3 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-all duration-200 w-full",
+              collapsed && "justify-center px-3",
+              manageExpanded && "bg-secondary/30 text-foreground"
+            )}
+          >
+            <Settings className="w-5 h-5 shrink-0" />
+            {!collapsed && (
+              <>
+                <span className="font-medium flex-1 text-left">Manage Free Assessment</span>
+                <ChevronDown className={cn(
+                  "w-4 h-4 transition-transform",
+                  manageExpanded && "rotate-180"
+                )} />
+              </>
+            )}
+          </button>
+
+          {/* Sub-menu */}
+          {manageExpanded && !collapsed && (
+            <div className="ml-4 mt-1 space-y-1 border-l border-border/50 pl-2">
+              {manageAssessmentItems.map((item) => (
+                <NavLink
+                  key={item.url}
+                  to={item.disabled ? '#' : item.url}
+                  className={cn(
+                    "flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all duration-200",
+                    item.disabled 
+                      ? "text-muted-foreground/50 cursor-not-allowed" 
+                      : "text-muted-foreground hover:text-foreground hover:bg-secondary/50"
+                  )}
+                  activeClassName={item.disabled ? "" : "bg-primary/10 text-primary"}
+                  onClick={(e) => item.disabled && e.preventDefault()}
+                >
+                  <item.icon className="w-4 h-4 shrink-0" />
+                  <span>{item.title}</span>
+                  {item.disabled && (
+                    <span className="text-xs bg-secondary px-1.5 py-0.5 rounded">Soon</span>
+                  )}
+                </NavLink>
+              ))}
+            </div>
+          )}
+        </div>
       </nav>
 
       {/* User & Logout */}
