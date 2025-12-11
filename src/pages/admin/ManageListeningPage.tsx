@@ -446,7 +446,7 @@ const ManageListeningPage = () => {
                                 const data = await response.json();
                                 
                                 if (data.success) {
-                                  updatePartField(num, 'audioUrl', `${import.meta.env.VITE_API_URL}${data.data.audioUrl}`);
+                                  updatePartField(num, 'audioUrl', data.data.audioUrl);
                                   toast.success('Audio uploaded!', { id: `upload-${num}` });
                                 } else {
                                   toast.error(data.message || 'Upload failed', { id: `upload-${num}` });
@@ -482,7 +482,7 @@ const ManageListeningPage = () => {
                   {part.audioUrl && (
                     <div className="flex items-center gap-3 p-3 bg-secondary/50 rounded-lg">
                       <audio controls className="flex-1 h-10">
-                        <source src={part.audioUrl} type="audio/mpeg" />
+                        <source src={part.audioUrl.startsWith('/') ? `${import.meta.env.VITE_API_URL}${part.audioUrl}` : part.audioUrl} type="audio/mpeg" />
                       </audio>
                     </div>
                   )}
