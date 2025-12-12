@@ -63,6 +63,11 @@ interface ContentData {
   _id?: string;
   sectionType: string;
   isActive: boolean;
+  // Section-level audio (single 30-min clip)
+  listeningAudioUrl?: string;
+  listeningAudioTitle?: string;
+  listeningAudioDescription?: string;
+  // Parts with questions only
   listeningParts: ListeningPart[];
   totalQuestions: number;
 }
@@ -135,11 +140,14 @@ const ManageListeningPage = () => {
         setContent({
           sectionType: 'listening',
           isActive: false,
+          listeningAudioUrl: '',
+          listeningAudioTitle: '',
+          listeningAudioDescription: '',
           listeningParts: [
-            { partNumber: 1, audioUrl: '', audioTitle: 'Part 1', questions: [] },
-            { partNumber: 2, audioUrl: '', audioTitle: 'Part 2', questions: [] },
-            { partNumber: 3, audioUrl: '', audioTitle: 'Part 3', questions: [] },
-            { partNumber: 4, audioUrl: '', audioTitle: 'Part 4', questions: [] },
+            { partNumber: 1, audioUrl: '', audioTitle: '', questions: [] },
+            { partNumber: 2, audioUrl: '', audioTitle: '', questions: [] },
+            { partNumber: 3, audioUrl: '', audioTitle: '', questions: [] },
+            { partNumber: 4, audioUrl: '', audioTitle: '', questions: [] },
           ],
           totalQuestions: 0
         });
@@ -162,7 +170,10 @@ const ManageListeningPage = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           listeningParts: content.listeningParts,
-          isActive: content.isActive
+          isActive: content.isActive,
+          listeningAudioUrl: content.listeningAudioUrl,
+          listeningAudioTitle: content.listeningAudioTitle,
+          listeningAudioDescription: content.listeningAudioDescription
         })
       });
       
@@ -400,12 +411,127 @@ const ManageListeningPage = () => {
           </div>
         </div>
 
-        {/* Parts Tabs */}
+        {/* Main Audio Section - Single 30-minute clip */}
+        <div className="glass rounded-xl p-6 space-y-4 border-2 border-primary/20">
+          <div className="flex items-center gap-2 text-lg font-semibold">
+            <Music className="h-5 w-5 text-primary" />
+            Main Audio (30 Minutes)
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Upload a single continuous audio clip (~30 minutes). Students will answer questions while listening - audio cannot be paused or replayed.
+          </p>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="space-y-2">
+              <Label>Audio Title</Label>
+              <Input
+                value={content?.listeningAudioTitle || ''}
+                onChange={(e) => setContent(prev => prev ? { ...prev, listeningAudioTitle: e.target.value } : null)}
+                placeholder="IELTS Listening Test - Full Audio"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Audio File</Label>
+              <div className="flex gap-2">
+                <Input
+                  value={content?.listeningAudioUrl || ''}
+                  onChange={(e) => setContent(prev => prev ? { ...prev, listeningAudioUrl: e.target.value } : null)}
+                  placeholder="Enter URL or upload file"
+                  className="flex-1"
+                />
+                <div className="relative">
+                  <input
+                    type="file"
+                    accept="audio/*"
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      
+                      const formData = new FormData();
+                      formData.append('audio', file);
+                      
+                      // Show appropriate loading message based on file size
+                      const fileSizeMB = Math.round(file.size / 1024 / 1024);
+                      const isLargeFile = file.size > 5 * 1024 * 1024; // >5MB
+                      
+                      if (isLargeFile) {
+                        toast.loading(`Compressing ${fileSizeMB}MB audio... (this may take 30-60 seconds)`, { id: 'upload-main', duration: 120000 });
+                      } else {
+                        toast.loading('Uploading audio...', { id: 'upload-main' });
+                      }
+                      
+                      try {
+                        // Update toast after a delay for large files
+                        let uploadNotified = false;
+                        if (isLargeFile) {
+                          setTimeout(() => {
+                            if (!uploadNotified) {
+                              toast.loading('Uploading to cloud storage...', { id: 'upload-main' });
+                            }
+                          }, 30000); // After 30 seconds, assume compression is done
+                        }
+                        
+                        const response = await fetch(
+                          `${import.meta.env.VITE_API_URL}/api/free-assessment-content/upload/audio`,
+                          { method: 'POST', body: formData }
+                        );
+                        uploadNotified = true;
+                        const data = await response.json();
+                        
+                        if (data.success) {
+                          setContent(prev => prev ? { ...prev, listeningAudioUrl: data.data.audioUrl } : null);
+                          const compressionInfo = data.data.originalSize && data.data.size 
+                            ? ` (${Math.round(data.data.originalSize / 1024 / 1024)}MB → ${Math.round(data.data.size / 1024 / 1024)}MB)`
+                            : '';
+                          toast.success(`Audio uploaded successfully!${compressionInfo}`, { id: 'upload-main' });
+                        } else {
+                          toast.error(data.message || 'Upload failed', { id: 'upload-main' });
+                        }
+                      } catch (error) {
+                        console.error('Upload error:', error);
+                        toast.error('Failed to upload audio', { id: 'upload-main' });
+                      }
+                    }}
+                  />
+                  <Button variant="outline" className="gap-2 pointer-events-none">
+                    <Upload className="h-4 w-4" />
+                    Upload
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label>Description (Optional)</Label>
+            <Textarea
+              value={content?.listeningAudioDescription || ''}
+              onChange={(e) => setContent(prev => prev ? { ...prev, listeningAudioDescription: e.target.value } : null)}
+              placeholder="Brief description of the listening test..."
+              rows={2}
+            />
+          </div>
+
+          {content?.listeningAudioUrl && (
+            <div className="flex items-center gap-3 p-4 bg-green-500/10 border border-green-500/30 rounded-lg">
+              <div className="flex items-center gap-2 text-green-600">
+                <CheckCircle className="h-5 w-5" />
+                <span className="font-medium">Audio uploaded</span>
+              </div>
+              <audio controls className="flex-1 h-10">
+                <source src={getAudioPlaybackUrl(content.listeningAudioUrl)} type="audio/mpeg" />
+              </audio>
+            </div>
+          )}
+        </div>
+
+        {/* Parts Tabs - Questions Only */}
         <Tabs value={activePart} onValueChange={setActivePart}>
           <TabsList className="grid w-full grid-cols-4">
             {[1, 2, 3, 4].map(num => {
               const part = content?.listeningParts.find(p => p.partNumber === num);
-              const qCount = part?.questions.length || 0;
+              const qCount = part?.questions.filter(q => q.type !== 'instruction').length || 0;
               return (
                 <TabsTrigger key={num} value={String(num)} className="gap-2">
                   Part {num}
@@ -423,95 +549,6 @@ const ManageListeningPage = () => {
 
             return (
               <TabsContent key={num} value={String(num)} className="space-y-6">
-                {/* Audio Section */}
-                <div className="glass rounded-xl p-6 space-y-4">
-                  <div className="flex items-center gap-2 text-lg font-semibold">
-                    <Music className="h-5 w-5 text-primary" />
-                    Audio for Part {num}
-                  </div>
-
-                  <div className="grid gap-4 md:grid-cols-2">
-                    <div className="space-y-2">
-                      <Label>Audio Title</Label>
-                      <Input
-                        value={part.audioTitle}
-                        onChange={(e) => updatePartField(num, 'audioTitle', e.target.value)}
-                        placeholder={`Part ${num} - Daily Conversation`}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Audio Source</Label>
-                      <div className="flex gap-2">
-                        <Input
-                          value={part.audioUrl}
-                          onChange={(e) => updatePartField(num, 'audioUrl', e.target.value)}
-                          placeholder="Enter URL or upload file"
-                          className="flex-1"
-                        />
-                        <div className="relative">
-                          <input
-                            type="file"
-                            accept="audio/*"
-                            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                            onChange={async (e) => {
-                              const file = e.target.files?.[0];
-                              if (!file) return;
-                              
-                              const formData = new FormData();
-                              formData.append('audio', file);
-                              
-                              toast.loading('Uploading audio...', { id: `upload-${num}` });
-                              
-                              try {
-                                const response = await fetch(
-                                  `${import.meta.env.VITE_API_URL}/api/free-assessment-content/upload/audio`,
-                                  { method: 'POST', body: formData }
-                                );
-                                const data = await response.json();
-                                
-                                if (data.success) {
-                                  updatePartField(num, 'audioUrl', data.data.audioUrl);
-                                  toast.success('Audio uploaded!', { id: `upload-${num}` });
-                                } else {
-                                  toast.error(data.message || 'Upload failed', { id: `upload-${num}` });
-                                }
-                              } catch (error) {
-                                console.error('Upload error:', error);
-                                toast.error('Failed to upload audio', { id: `upload-${num}` });
-                              }
-                            }}
-                          />
-                          <Button variant="outline" className="gap-2 pointer-events-none">
-                            <Upload className="h-4 w-4" />
-                            Upload
-                          </Button>
-                        </div>
-                      </div>
-                      <p className="text-xs text-muted-foreground">
-                        Upload an audio file (MP3, WAV, OGG) or enter a URL
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label>Description (Optional)</Label>
-                    <Textarea
-                      value={part.audioDescription || ''}
-                      onChange={(e) => updatePartField(num, 'audioDescription', e.target.value)}
-                      placeholder="Brief description of the audio content..."
-                      rows={2}
-                    />
-                  </div>
-
-                  {part.audioUrl && (
-                    <div className="flex items-center gap-3 p-3 bg-secondary/50 rounded-lg">
-                      <audio controls className="flex-1 h-10">
-                        <source src={getAudioPlaybackUrl(part.audioUrl)} type="audio/mpeg" />
-                      </audio>
-                    </div>
-                  )}
-                </div>
-
                 {/* Questions Section */}
                 <div className="glass rounded-xl p-6 space-y-4">
                   <div className="flex items-center justify-between">
