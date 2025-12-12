@@ -82,6 +82,11 @@ const questionTypes = [
 ];
 
 const ManageListeningPage = () => {
+  // Get examType from URL params (default to "general")
+  const urlParams = new URLSearchParams(window.location.search);
+  const pathParts = window.location.pathname.split('/');
+  const examType = pathParts[pathParts.length - 1] === 'academic' ? 'academic' : 'general';
+  
   const [content, setContent] = useState<ContentData | null>(null);
 
   // Helper to get the correct audio URL for playback
@@ -126,17 +131,18 @@ const ManageListeningPage = () => {
 
   useEffect(() => {
     fetchContent();
-  }, []);
+  }, [examType]);
 
   const fetchContent = async () => {
     try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/free-assessment-content/listening`);
+      setLoading(true);
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/free-assessment-content/listening?examType=${examType}`);
       const data = await response.json();
       
       if (data.success && data.data) {
         setContent(data.data);
       } else {
-        // Initialize empty content
+        // Initialize empty content for this exam type
         setContent({
           sectionType: 'listening',
           isActive: false,
@@ -169,6 +175,7 @@ const ManageListeningPage = () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          examType,
           listeningParts: content.listeningParts,
           isActive: content.isActive,
           listeningAudioUrl: content.listeningAudioUrl,
@@ -179,7 +186,7 @@ const ManageListeningPage = () => {
       
       const data = await response.json();
       if (data.success) {
-        toast.success('Content saved successfully!');
+        toast.success(`${examType === 'academic' ? 'Academic' : 'General'} content saved successfully!`);
         setContent(data.data);
       } else {
         toast.error(data.message || 'Failed to save');
@@ -194,7 +201,7 @@ const ManageListeningPage = () => {
 
   const toggleActive = async () => {
     try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/free-assessment-content/listening/toggle`, {
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/free-assessment-content/listening/toggle?examType=${examType}`, {
         method: 'PATCH'
       });
       const data = await response.json();
@@ -378,9 +385,20 @@ const ManageListeningPage = () => {
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold text-foreground">Manage Listening Section</h1>
+            <div className="flex items-center gap-3">
+              <h1 className="text-3xl font-bold text-foreground">
+                Manage {examType === 'academic' ? 'Academic' : 'General'} Listening
+              </h1>
+              <span className={`px-3 py-1 rounded-full text-sm font-medium ${
+                examType === 'academic' 
+                  ? 'bg-blue-500/10 text-blue-600 border border-blue-500/30' 
+                  : 'bg-green-500/10 text-green-600 border border-green-500/30'
+              }`}>
+                {examType === 'academic' ? 'Academic' : 'General'}
+              </span>
+            </div>
             <p className="text-muted-foreground mt-1">
-              Add audio clips and questions for the free assessment listening test
+              Add audio clips and questions for {examType === 'academic' ? 'IELTS Academic' : 'IELTS General'} listening test
             </p>
           </div>
           <div className="flex items-center gap-3">

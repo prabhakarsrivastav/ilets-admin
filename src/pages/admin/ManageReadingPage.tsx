@@ -1,0 +1,826 @@
+import { useState, useEffect } from 'react';
+import { toast } from 'sonner';
+import { AdminLayout } from '@/components/admin/AdminLayout';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Switch } from '@/components/ui/switch';
+import { 
+  Plus, 
+  Trash2, 
+  Save, 
+  BookOpen, 
+  CheckCircle, 
+  AlertCircle,
+  GripVertical,
+  FileText,
+  HelpCircle
+} from 'lucide-react';
+
+// Types
+interface Question {
+  questionNumber: number;
+  type: 'mcq' | 'fill-blank' | 'true-false-ng' | 'matching-sections' | 'summary-completion' | 'multiple-selection' | 'instruction';
+  questionText: string;
+  instruction?: string;
+  options?: string[];
+  correctAnswer: string;
+  autoMark?: boolean;
+  sectionOptions?: string[];
+  summaryText?: string;
+  selectCount?: number;
+}
+
+interface Passage {
+  passageNumber: number;
+  title: string;
+  content: string;
+  sectionLabels?: string[];
+  questions: Question[];
+}
+
+interface ContentData {
+  sectionType: string;
+  isActive: boolean;
+  readingPassages: Passage[];
+  totalQuestions: number;
+}
+
+const questionTypes = [
+  { value: 'instruction', label: '📋 Instruction Block' },
+  { value: 'mcq', label: 'Multiple Choice (A/B/C/D)' },
+  { value: 'true-false-ng', label: 'True / False / Not Given' },
+  { value: 'fill-blank', label: 'Fill in the Blank' },
+  { value: 'matching-sections', label: 'Match to Section (A-H)' },
+  { value: 'summary-completion', label: 'Summary Completion' },
+  { value: 'multiple-selection', label: 'Multiple Selection (Choose 2+)' },
+];
+
+const ManageReadingPage = () => {
+  // Get examType from URL path
+  const pathParts = window.location.pathname.split('/');
+  const examType = pathParts[pathParts.length - 1] === 'academic' ? 'academic' : 'general';
+  
+  const [content, setContent] = useState<ContentData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [activePassage, setActivePassage] = useState('1');
+  const [questionDialogOpen, setQuestionDialogOpen] = useState(false);
+  const [editingQuestion, setEditingQuestion] = useState<Question | null>(null);
+  const [editingPassageNumber, setEditingPassageNumber] = useState<number>(1);
+
+  // Form state for question dialog
+  const [questionForm, setQuestionForm] = useState<Partial<Question>>({
+    type: 'mcq',
+    questionText: '',
+    instruction: '',
+    options: ['', '', '', ''],
+    correctAnswer: '',
+    autoMark: true,
+    sectionOptions: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'],
+    selectCount: 2
+  });
+
+  useEffect(() => {
+    fetchContent();
+  }, [examType]);
+
+  const fetchContent = async () => {
+    try {
+      setLoading(true);
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/free-assessment-content/reading?examType=${examType}`);
+      const data = await response.json();
+      
+      if (data.success && data.data) {
+        setContent(data.data);
+      } else {
+        // Initialize empty content for this exam type
+        setContent({
+          sectionType: 'reading',
+          isActive: false,
+          readingPassages: [
+            { passageNumber: 1, title: '', content: '', questions: [] },
+          ],
+          totalQuestions: 0
+        });
+      }
+    } catch (error) {
+      console.error('Error fetching content:', error);
+      toast.error('Failed to load content');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const saveContent = async () => {
+    if (!content) return;
+    
+    setSaving(true);
+    try {
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/free-assessment-content/reading`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          examType,
+          readingPassages: content.readingPassages,
+          isActive: content.isActive,
+        })
+      });
+      
+      const data = await response.json();
+      if (data.success) {
+        toast.success(`${examType === 'academic' ? 'Academic' : 'General'} reading content saved successfully!`);
+        setContent(data.data);
+      } else {
+        toast.error(data.message || 'Failed to save');
+      }
+    } catch (error) {
+      console.error('Error saving content:', error);
+      toast.error('Failed to save content');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const toggleActive = async () => {
+    try {
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/free-assessment-content/reading/toggle?examType=${examType}`, {
+        method: 'PATCH'
+      });
+      const data = await response.json();
+      if (data.success) {
+        setContent(prev => prev ? { ...prev, isActive: data.data.isActive } : null);
+        toast.success(`Content ${data.data.isActive ? 'activated' : 'deactivated'}`);
+      }
+    } catch (error) {
+      console.error('Error toggling status:', error);
+      toast.error('Failed to update status');
+    }
+  };
+
+  const getTotalQuestions = () => {
+    if (!content?.readingPassages) return 0;
+    return content.readingPassages.reduce((total, passage) => {
+      return total + (passage.questions?.filter(q => q.type !== 'instruction').length || 0);
+    }, 0);
+  };
+
+  // Passage management
+  const addPassage = () => {
+    if (!content) return;
+    const newPassageNumber = content.readingPassages.length + 1;
+    setContent({
+      ...content,
+      readingPassages: [
+        ...content.readingPassages,
+        { passageNumber: newPassageNumber, title: '', content: '', questions: [] }
+      ]
+    });
+    setActivePassage(String(newPassageNumber));
+  };
+
+  const removePassage = (passageNumber: number) => {
+    if (!content) return;
+    if (content.readingPassages.length <= 1) {
+      toast.error('You must have at least one passage');
+      return;
+    }
+    
+    const updatedPassages = content.readingPassages
+      .filter(p => p.passageNumber !== passageNumber)
+      .map((p, idx) => ({ ...p, passageNumber: idx + 1 }));
+    
+    setContent({ ...content, readingPassages: updatedPassages });
+    setActivePassage('1');
+    toast.success('Passage removed');
+  };
+
+  const updatePassage = (passageNumber: number, field: keyof Passage, value: any) => {
+    if (!content) return;
+    setContent({
+      ...content,
+      readingPassages: content.readingPassages.map(p =>
+        p.passageNumber === passageNumber ? { ...p, [field]: value } : p
+      )
+    });
+  };
+
+  // Question management
+  const openAddQuestionDialog = (passageNumber: number) => {
+    setEditingPassageNumber(passageNumber);
+    setEditingQuestion(null);
+    
+    // Calculate next question number
+    const passage = content?.readingPassages.find(p => p.passageNumber === passageNumber);
+    const existingQuestions = passage?.questions || [];
+    const allQuestionNumbers = content?.readingPassages.flatMap(p => 
+      p.questions?.map(q => q.questionNumber) || []
+    ) || [];
+    const nextNumber = allQuestionNumbers.length > 0 
+      ? Math.max(...allQuestionNumbers) + 1 
+      : 1;
+    
+    setQuestionForm({
+      type: 'mcq',
+      questionText: '',
+      instruction: '',
+      options: ['', '', '', ''],
+      correctAnswer: '',
+      autoMark: true,
+      sectionOptions: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'],
+      selectCount: 2
+    });
+    setQuestionDialogOpen(true);
+  };
+
+  const openEditQuestionDialog = (passageNumber: number, question: Question) => {
+    setEditingPassageNumber(passageNumber);
+    setEditingQuestion(question);
+    setQuestionForm({
+      ...question,
+      options: question.options || ['', '', '', ''],
+      sectionOptions: question.sectionOptions || ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']
+    });
+    setQuestionDialogOpen(true);
+  };
+
+  const saveQuestion = () => {
+    if (!content) return;
+    
+    // Validate
+    if (!questionForm.questionText && questionForm.type !== 'instruction') {
+      toast.error('Question text is required');
+      return;
+    }
+    
+    // Calculate question number
+    const allQuestionNumbers = content.readingPassages.flatMap(p =>
+      p.questions?.filter(q => q.type !== 'instruction').map(q => q.questionNumber) || []
+    );
+    
+    const questionNumber = editingQuestion?.questionNumber 
+      || (allQuestionNumbers.length > 0 ? Math.max(...allQuestionNumbers) + 1 : 1);
+    
+    const newQuestion: Question = {
+      questionNumber: questionForm.type === 'instruction' ? 0 : questionNumber,
+      type: questionForm.type as Question['type'],
+      questionText: questionForm.questionText || '',
+      instruction: questionForm.instruction,
+      options: questionForm.options?.filter(o => o.trim() !== ''),
+      correctAnswer: questionForm.correctAnswer || '',
+      autoMark: questionForm.autoMark,
+      sectionOptions: questionForm.sectionOptions,
+      summaryText: questionForm.summaryText,
+      selectCount: questionForm.selectCount
+    };
+    
+    setContent({
+      ...content,
+      readingPassages: content.readingPassages.map(p => {
+        if (p.passageNumber !== editingPassageNumber) return p;
+        
+        if (editingQuestion) {
+          // Update existing
+          return {
+            ...p,
+            questions: p.questions.map(q =>
+              q.questionNumber === editingQuestion.questionNumber ? newQuestion : q
+            )
+          };
+        } else {
+          // Add new
+          return {
+            ...p,
+            questions: [...(p.questions || []), newQuestion]
+          };
+        }
+      })
+    });
+    
+    setQuestionDialogOpen(false);
+    toast.success(editingQuestion ? 'Question updated' : 'Question added');
+  };
+
+  const removeQuestion = (passageNumber: number, questionNumber: number) => {
+    if (!content) return;
+    setContent({
+      ...content,
+      readingPassages: content.readingPassages.map(p =>
+        p.passageNumber === passageNumber
+          ? { ...p, questions: p.questions.filter(q => q.questionNumber !== questionNumber) }
+          : p
+      )
+    });
+    toast.success('Question removed');
+  };
+
+  if (loading) {
+    return (
+      <AdminLayout>
+        <div className="flex items-center justify-center min-h-[400px]">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+        </div>
+      </AdminLayout>
+    );
+  }
+
+  return (
+    <AdminLayout>
+      <div className="space-y-6">
+        {/* Header */}
+        <div className="flex items-center justify-between">
+          <div>
+            <div className="flex items-center gap-3">
+              <h1 className="text-3xl font-bold text-foreground">
+                Manage {examType === 'academic' ? 'Academic' : 'General'} Reading
+              </h1>
+              <span className={`px-3 py-1 rounded-full text-sm font-medium ${
+                examType === 'academic' 
+                  ? 'bg-blue-500/10 text-blue-600 border border-blue-500/30' 
+                  : 'bg-green-500/10 text-green-600 border border-green-500/30'
+              }`}>
+                {examType === 'academic' ? 'Academic' : 'General'}
+              </span>
+            </div>
+            <p className="text-muted-foreground mt-1">
+              Add passages and questions for {examType === 'academic' ? 'IELTS Academic' : 'IELTS General'} reading test
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="text-sm text-muted-foreground">
+              {getTotalQuestions()}/40 questions
+            </div>
+            <Button
+              variant={content?.isActive ? "default" : "outline"}
+              onClick={toggleActive}
+              className="gap-2"
+            >
+              {content?.isActive ? (
+                <>
+                  <CheckCircle className="h-4 w-4" />
+                  Active
+                </>
+              ) : (
+                <>
+                  <AlertCircle className="h-4 w-4" />
+                  Inactive
+                </>
+              )}
+            </Button>
+            <Button onClick={saveContent} disabled={saving} className="gap-2">
+              <Save className="h-4 w-4" />
+              {saving ? 'Saving...' : 'Save All'}
+            </Button>
+          </div>
+        </div>
+
+        {/* Passages Tabs */}
+        <Tabs value={activePassage} onValueChange={setActivePassage}>
+          <div className="flex items-center justify-between mb-4">
+            <TabsList>
+              {content?.readingPassages.map((passage) => (
+                <TabsTrigger key={passage.passageNumber} value={String(passage.passageNumber)}>
+                  <FileText className="h-4 w-4 mr-2" />
+                  Passage {passage.passageNumber}
+                  <span className="ml-2 text-xs bg-muted px-1.5 py-0.5 rounded">
+                    {passage.questions?.filter(q => q.type !== 'instruction').length || 0}
+                  </span>
+                </TabsTrigger>
+              ))}
+            </TabsList>
+            <Button onClick={addPassage} variant="outline" size="sm" className="gap-2">
+              <Plus className="h-4 w-4" />
+              Add Passage
+            </Button>
+          </div>
+
+          {content?.readingPassages.map((passage) => (
+            <TabsContent key={passage.passageNumber} value={String(passage.passageNumber)} className="space-y-6">
+              {/* Passage Content Card */}
+              <Card>
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <CardTitle className="flex items-center gap-2">
+                        <BookOpen className="h-5 w-5" />
+                        Passage {passage.passageNumber}
+                      </CardTitle>
+                      <CardDescription>Enter the reading passage title and content</CardDescription>
+                    </div>
+                    {content.readingPassages.length > 1 && (
+                      <Button 
+                        variant="destructive" 
+                        size="sm"
+                        onClick={() => removePassage(passage.passageNumber)}
+                      >
+                        <Trash2 className="h-4 w-4 mr-2" />
+                        Remove Passage
+                      </Button>
+                    )}
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="space-y-2">
+                    <Label>Passage Title</Label>
+                    <Input
+                      value={passage.title}
+                      onChange={(e) => updatePassage(passage.passageNumber, 'title', e.target.value)}
+                      placeholder="e.g., Why we need to protect polar bears"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Passage Content</Label>
+                    <Textarea
+                      value={passage.content}
+                      onChange={(e) => updatePassage(passage.passageNumber, 'content', e.target.value)}
+                      placeholder="Enter the full passage text here..."
+                      className="min-h-[300px] font-mono text-sm"
+                    />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Switch
+                      checked={!!passage.sectionLabels?.length}
+                      onCheckedChange={(checked) => {
+                        updatePassage(
+                          passage.passageNumber, 
+                          'sectionLabels', 
+                          checked ? ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'] : []
+                        );
+                      }}
+                    />
+                    <Label>This passage has labeled sections (A, B, C, etc.)</Label>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Questions Card */}
+              <Card>
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <CardTitle className="flex items-center gap-2">
+                        <HelpCircle className="h-5 w-5" />
+                        Questions for Passage {passage.passageNumber}
+                      </CardTitle>
+                      <CardDescription>
+                        {passage.questions?.filter(q => q.type !== 'instruction').length || 0} questions
+                      </CardDescription>
+                    </div>
+                    <Button onClick={() => openAddQuestionDialog(passage.passageNumber)} className="gap-2">
+                      <Plus className="h-4 w-4" />
+                      Add Question
+                    </Button>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  {!passage.questions?.length ? (
+                    <div className="text-center py-8 text-muted-foreground">
+                      No questions added yet. Click "Add Question" to get started.
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {passage.questions.map((question, idx) => (
+                        <div 
+                          key={`${passage.passageNumber}-${question.questionNumber}-${idx}`}
+                          className={`flex items-start gap-3 p-4 rounded-lg border ${
+                            question.type === 'instruction' 
+                              ? 'bg-blue-50 dark:bg-blue-950/30 border-blue-200 dark:border-blue-800' 
+                              : 'bg-card'
+                          }`}
+                        >
+                          <div className="flex-shrink-0 pt-1">
+                            <GripVertical className="h-4 w-4 text-muted-foreground" />
+                          </div>
+                          {question.type !== 'instruction' && (
+                            <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-sm font-semibold">
+                              {question.questionNumber}
+                            </div>
+                          )}
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2 mb-1">
+                              <span className={`text-xs px-2 py-0.5 rounded-full ${
+                                question.type === 'instruction' 
+                                  ? 'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300'
+                                  : 'bg-muted text-muted-foreground'
+                              }`}>
+                                {questionTypes.find(t => t.value === question.type)?.label || question.type}
+                              </span>
+                            </div>
+                            <p className="text-sm text-foreground line-clamp-2">
+                              {question.questionText}
+                            </p>
+                            {question.correctAnswer && (
+                              <p className="text-xs text-green-600 mt-1">
+                                Answer: {question.correctAnswer}
+                              </p>
+                            )}
+                          </div>
+                          <div className="flex gap-2">
+                            <Button 
+                              variant="ghost" 
+                              size="sm"
+                              onClick={() => openEditQuestionDialog(passage.passageNumber, question)}
+                            >
+                              Edit
+                            </Button>
+                            <Button 
+                              variant="ghost" 
+                              size="sm"
+                              className="text-destructive hover:text-destructive"
+                              onClick={() => removeQuestion(passage.passageNumber, question.questionNumber)}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </TabsContent>
+          ))}
+        </Tabs>
+
+        {/* Question Dialog */}
+        <Dialog open={questionDialogOpen} onOpenChange={setQuestionDialogOpen}>
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>
+                {editingQuestion ? 'Edit Question' : 'Add Question'}
+              </DialogTitle>
+              <DialogDescription>
+                Configure the question type and details
+              </DialogDescription>
+            </DialogHeader>
+            
+            <div className="space-y-4">
+              {/* Question Type */}
+              <div className="space-y-2">
+                <Label>Question Type</Label>
+                <Select
+                  value={questionForm.type}
+                  onValueChange={(value) => setQuestionForm({ ...questionForm, type: value as Question['type'] })}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {questionTypes.map((type) => (
+                      <SelectItem key={type.value} value={type.value}>
+                        {type.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Instruction Block */}
+              {questionForm.type === 'instruction' && (
+                <div className="space-y-2">
+                  <Label>Instruction Text</Label>
+                  <Textarea
+                    value={questionForm.questionText}
+                    onChange={(e) => setQuestionForm({ ...questionForm, questionText: e.target.value })}
+                    placeholder="e.g., Questions 1-7: Do the following statements agree with the information given in the passage? Write TRUE, FALSE, or NOT GIVEN."
+                    className="min-h-[100px]"
+                  />
+                </div>
+              )}
+
+              {/* Question Text (for non-instruction types) */}
+              {questionForm.type !== 'instruction' && (
+                <div className="space-y-2">
+                  <Label>Question Text</Label>
+                  <Textarea
+                    value={questionForm.questionText}
+                    onChange={(e) => setQuestionForm({ ...questionForm, questionText: e.target.value })}
+                    placeholder="Enter the question..."
+                    className="min-h-[80px]"
+                  />
+                </div>
+              )}
+
+              {/* MCQ Options */}
+              {questionForm.type === 'mcq' && (
+                <div className="space-y-2">
+                  <Label>Options</Label>
+                  {questionForm.options?.map((option, idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <span className="text-sm font-medium w-6">{String.fromCharCode(65 + idx)}.</span>
+                      <Input
+                        value={option}
+                        onChange={(e) => {
+                          const newOptions = [...(questionForm.options || [])];
+                          newOptions[idx] = e.target.value;
+                          setQuestionForm({ ...questionForm, options: newOptions });
+                        }}
+                        placeholder={`Option ${String.fromCharCode(65 + idx)}`}
+                      />
+                    </div>
+                  ))}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setQuestionForm({ 
+                      ...questionForm, 
+                      options: [...(questionForm.options || []), ''] 
+                    })}
+                  >
+                    <Plus className="h-4 w-4 mr-2" />
+                    Add Option
+                  </Button>
+                </div>
+              )}
+
+              {/* True/False/Not Given */}
+              {questionForm.type === 'true-false-ng' && (
+                <div className="space-y-2">
+                  <Label>Correct Answer</Label>
+                  <Select
+                    value={questionForm.correctAnswer}
+                    onValueChange={(value) => setQuestionForm({ ...questionForm, correctAnswer: value })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select correct answer" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="TRUE">TRUE</SelectItem>
+                      <SelectItem value="FALSE">FALSE</SelectItem>
+                      <SelectItem value="NOT GIVEN">NOT GIVEN</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
+              {/* Fill in Blank */}
+              {questionForm.type === 'fill-blank' && (
+                <div className="space-y-2">
+                  <Label>Correct Answer (one word only)</Label>
+                  <Input
+                    value={questionForm.correctAnswer}
+                    onChange={(e) => setQuestionForm({ ...questionForm, correctAnswer: e.target.value })}
+                    placeholder="e.g., violent"
+                  />
+                </div>
+              )}
+
+              {/* Matching Sections */}
+              {questionForm.type === 'matching-sections' && (
+                <div className="space-y-2">
+                  <Label>Correct Section</Label>
+                  <Select
+                    value={questionForm.correctAnswer}
+                    onValueChange={(value) => setQuestionForm({ ...questionForm, correctAnswer: value })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select correct section" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {questionForm.sectionOptions?.map((section) => (
+                        <SelectItem key={section} value={section}>
+                          Section {section}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
+              {/* Multiple Selection */}
+              {questionForm.type === 'multiple-selection' && (
+                <>
+                  <div className="space-y-2">
+                    <Label>How many to select?</Label>
+                    <Select
+                      value={String(questionForm.selectCount || 2)}
+                      onValueChange={(value) => setQuestionForm({ ...questionForm, selectCount: parseInt(value) })}
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="2">Choose TWO</SelectItem>
+                        <SelectItem value="3">Choose THREE</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Options</Label>
+                    {questionForm.options?.map((option, idx) => (
+                      <div key={idx} className="flex items-center gap-2">
+                        <span className="text-sm font-medium w-6">{String.fromCharCode(65 + idx)}.</span>
+                        <Input
+                          value={option}
+                          onChange={(e) => {
+                            const newOptions = [...(questionForm.options || [])];
+                            newOptions[idx] = e.target.value;
+                            setQuestionForm({ ...questionForm, options: newOptions });
+                          }}
+                          placeholder={`Option ${String.fromCharCode(65 + idx)}`}
+                        />
+                      </div>
+                    ))}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setQuestionForm({ 
+                        ...questionForm, 
+                        options: [...(questionForm.options || []), ''] 
+                      })}
+                    >
+                      <Plus className="h-4 w-4 mr-2" />
+                      Add Option
+                    </Button>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Correct Answers (comma-separated, e.g., "B,C")</Label>
+                    <Input
+                      value={questionForm.correctAnswer}
+                      onChange={(e) => setQuestionForm({ ...questionForm, correctAnswer: e.target.value })}
+                      placeholder="e.g., B,C"
+                    />
+                  </div>
+                </>
+              )}
+
+              {/* Summary Completion */}
+              {questionForm.type === 'summary-completion' && (
+                <>
+                  <div className="space-y-2">
+                    <Label>Summary Text (use ___ for blanks)</Label>
+                    <Textarea
+                      value={questionForm.summaryText}
+                      onChange={(e) => setQuestionForm({ ...questionForm, summaryText: e.target.value })}
+                      placeholder="Organic materials such as animal skins and textiles are not discovered very often at archaeological sites. They have little protection against ___, which means..."
+                      className="min-h-[100px]"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Correct Answer</Label>
+                    <Input
+                      value={questionForm.correctAnswer}
+                      onChange={(e) => setQuestionForm({ ...questionForm, correctAnswer: e.target.value })}
+                      placeholder="e.g., microorganisms"
+                    />
+                  </div>
+                </>
+              )}
+
+              {/* MCQ Correct Answer */}
+              {questionForm.type === 'mcq' && (
+                <div className="space-y-2">
+                  <Label>Correct Answer</Label>
+                  <Select
+                    value={questionForm.correctAnswer}
+                    onValueChange={(value) => setQuestionForm({ ...questionForm, correctAnswer: value })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select correct answer" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {questionForm.options?.filter(o => o.trim()).map((option, idx) => (
+                        <SelectItem key={idx} value={option}>
+                          {String.fromCharCode(65 + idx)}. {option}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
+              {/* Auto Mark Toggle */}
+              {questionForm.type !== 'instruction' && (
+                <div className="flex items-center gap-2">
+                  <Switch
+                    checked={questionForm.autoMark}
+                    onCheckedChange={(checked) => setQuestionForm({ ...questionForm, autoMark: checked })}
+                  />
+                  <Label>Auto-mark this question</Label>
+                </div>
+              )}
+            </div>
+
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setQuestionDialogOpen(false)}>
+                Cancel
+              </Button>
+              <Button onClick={saveQuestion}>
+                {editingQuestion ? 'Update Question' : 'Add Question'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
+    </AdminLayout>
+  );
+};
+
+export default ManageReadingPage;

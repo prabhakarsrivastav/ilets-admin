@@ -32,9 +32,12 @@ const navItems = [
 ];
 
 const manageAssessmentItems = [
-  { title: 'Listening', url: '/admin/manage-free-assessment/listening', icon: Headphones },
-  { title: 'Reading', url: '/admin/manage-free-assessment/reading', icon: BookOpen, disabled: true },
-  { title: 'Writing', url: '/admin/manage-free-assessment/writing', icon: PenTool, disabled: true },
+  { title: 'General Listening', url: '/admin/manage-free-assessment/listening/general', icon: Headphones },
+  { title: 'Academic Listening', url: '/admin/manage-free-assessment/listening/academic', icon: Headphones },
+  { title: 'General Reading', url: '/admin/manage-free-assessment/reading/general', icon: BookOpen },
+  { title: 'Academic Reading', url: '/admin/manage-free-assessment/reading/academic', icon: BookOpen },
+  { title: 'General Writing', url: '/admin/manage-free-assessment/writing/general', icon: PenTool },
+  { title: 'Academic Writing', url: '/admin/manage-free-assessment/writing/academic', icon: PenTool },
 ];
 
 interface AdminSidebarProps {
@@ -112,21 +115,15 @@ export const AdminSidebar = ({ collapsed, setCollapsed }: AdminSidebarProps) => 
               {manageAssessmentItems.map((item) => (
                 <NavLink
                   key={item.url}
-                  to={item.disabled ? '#' : item.url}
+                  to={item.url}
                   className={cn(
                     "flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all duration-200",
-                    item.disabled 
-                      ? "text-muted-foreground/50 cursor-not-allowed" 
-                      : "text-muted-foreground hover:text-foreground hover:bg-secondary/50"
+                    "text-muted-foreground hover:text-foreground hover:bg-secondary/50"
                   )}
-                  activeClassName={item.disabled ? "" : "bg-primary/10 text-primary"}
-                  onClick={(e) => item.disabled && e.preventDefault()}
+                  activeClassName="bg-primary/10 text-primary"
                 >
                   <item.icon className="w-4 h-4 shrink-0" />
                   <span>{item.title}</span>
-                  {item.disabled && (
-                    <span className="text-xs bg-secondary px-1.5 py-0.5 rounded">Soon</span>
-                  )}
                 </NavLink>
               ))}
             </div>

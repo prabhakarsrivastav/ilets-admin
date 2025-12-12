@@ -17,6 +17,8 @@ import RolesPage from "./pages/admin/RolesPage";
 import SubmissionsPage from "./pages/admin/SubmissionsPage";
 import FreeAssessmentsPage from "./pages/admin/FreeAssessmentsPage";
 import ManageListeningPage from "./pages/admin/ManageListeningPage";
+import ManageReadingPage from "./pages/admin/ManageReadingPage";
+import ManageWritingPage from "./pages/admin/ManageWritingPage";
 
 const queryClient = new QueryClient();
 
@@ -94,10 +96,47 @@ const AppRoutes = () => {
           <FreeAssessmentsPage />
         </ProtectedRoute>
       } />
-      <Route path="/admin/manage-free-assessment/listening" element={
+      {/* Listening Routes */}
+      <Route path="/admin/manage-free-assessment/listening/general" element={
         <ProtectedRoute>
           <ManageListeningPage />
         </ProtectedRoute>
+      } />
+      <Route path="/admin/manage-free-assessment/listening/academic" element={
+        <ProtectedRoute>
+          <ManageListeningPage />
+        </ProtectedRoute>
+      } />
+      <Route path="/admin/manage-free-assessment/listening" element={
+        <Navigate to="/admin/manage-free-assessment/listening/general" replace />
+      } />
+      {/* Reading Routes */}
+      <Route path="/admin/manage-free-assessment/reading/general" element={
+        <ProtectedRoute>
+          <ManageReadingPage />
+        </ProtectedRoute>
+      } />
+      <Route path="/admin/manage-free-assessment/reading/academic" element={
+        <ProtectedRoute>
+          <ManageReadingPage />
+        </ProtectedRoute>
+      } />
+      <Route path="/admin/manage-free-assessment/reading" element={
+        <Navigate to="/admin/manage-free-assessment/reading/general" replace />
+      } />
+      {/* Writing Routes */}
+      <Route path="/admin/manage-free-assessment/writing/general" element={
+        <ProtectedRoute>
+          <ManageWritingPage />
+        </ProtectedRoute>
+      } />
+      <Route path="/admin/manage-free-assessment/writing/academic" element={
+        <ProtectedRoute>
+          <ManageWritingPage />
+        </ProtectedRoute>
+      } />
+      <Route path="/admin/manage-free-assessment/writing" element={
+        <Navigate to="/admin/manage-free-assessment/writing/general" replace />
       } />
       <Route path="*" element={<NotFound />} />
     </Routes>
