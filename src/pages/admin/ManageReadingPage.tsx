@@ -19,7 +19,10 @@ import {
   AlertCircle,
   GripVertical,
   FileText,
-  HelpCircle
+  HelpCircle,
+  Image,
+  Upload,
+  X
 } from 'lucide-react';
 
 // Types
@@ -40,6 +43,7 @@ interface Passage {
   passageNumber: number;
   title: string;
   content: string;
+  imageUrl?: string;
   sectionLabels?: string[];
   questions: Question[];
 }
@@ -73,6 +77,7 @@ const ManageReadingPage = () => {
   const [questionDialogOpen, setQuestionDialogOpen] = useState(false);
   const [editingQuestion, setEditingQuestion] = useState<Question | null>(null);
   const [editingPassageNumber, setEditingPassageNumber] = useState<number>(1);
+  const [uploadingImage, setUploadingImage] = useState<number | null>(null);
 
   // Form state for question dialog
   const [questionForm, setQuestionForm] = useState<Partial<Question>>({
@@ -178,7 +183,7 @@ const ManageReadingPage = () => {
       ...content,
       readingPassages: [
         ...content.readingPassages,
-        { passageNumber: newPassageNumber, title: '', content: '', questions: [] }
+        { passageNumber: newPassageNumber, title: '', content: '', imageUrl: '', questions: [] }
       ]
     });
     setActivePassage(String(newPassageNumber));
@@ -208,6 +213,38 @@ const ManageReadingPage = () => {
         p.passageNumber === passageNumber ? { ...p, [field]: value } : p
       )
     });
+  };
+
+  // Image upload handler
+  const handleImageUpload = async (passageNumber: number, file: File) => {
+    setUploadingImage(passageNumber);
+    try {
+      const formData = new FormData();
+      formData.append('image', file);
+
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/free-assessment-content/upload/image`, {
+        method: 'POST',
+        body: formData
+      });
+
+      const data = await response.json();
+      if (data.success && data.data?.imageUrl) {
+        updatePassage(passageNumber, 'imageUrl', data.data.imageUrl);
+        toast.success('Image uploaded successfully');
+      } else {
+        toast.error(data.message || 'Failed to upload image');
+      }
+    } catch (error) {
+      console.error('Error uploading image:', error);
+      toast.error('Failed to upload image');
+    } finally {
+      setUploadingImage(null);
+    }
+  };
+
+  const removeImage = (passageNumber: number) => {
+    updatePassage(passageNumber, 'imageUrl', '');
+    toast.success('Image removed');
   };
 
   // Question management
@@ -442,6 +479,57 @@ const ManageReadingPage = () => {
                       className="min-h-[300px] font-mono text-sm"
                     />
                   </div>
+                  
+                  {/* Image Upload Section */}
+                  <div className="space-y-2">
+                    <Label className="flex items-center gap-2">
+                      <Image className="h-4 w-4" />
+                      Passage Image (optional)
+                    </Label>
+                    {passage.imageUrl ? (
+                      <div className="relative inline-block">
+                        <img 
+                          src={passage.imageUrl} 
+                          alt="Passage image" 
+                          className="max-w-md h-auto rounded-lg border"
+                        />
+                        <Button
+                          variant="destructive"
+                          size="icon"
+                          className="absolute top-2 right-2 h-8 w-8"
+                          onClick={() => removeImage(passage.passageNumber)}
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-4">
+                        <label className="cursor-pointer">
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (file) {
+                                handleImageUpload(passage.passageNumber, file);
+                              }
+                            }}
+                          />
+                          <div className={`flex items-center gap-2 px-4 py-2 border rounded-lg hover:bg-muted transition-colors ${
+                            uploadingImage === passage.passageNumber ? 'opacity-50 cursor-not-allowed' : ''
+                          }`}>
+                            <Upload className="h-4 w-4" />
+                            {uploadingImage === passage.passageNumber ? 'Uploading...' : 'Upload Image'}
+                          </div>
+                        </label>
+                      </div>
+                    )}
+                    <p className="text-xs text-muted-foreground">
+                      Upload an image, chart, or diagram related to the passage (e.g., for map or diagram questions)
+                    </p>
+                  </div>
+
                   <div className="flex items-center gap-2">
                     <Switch
                       checked={!!passage.sectionLabels?.length}
