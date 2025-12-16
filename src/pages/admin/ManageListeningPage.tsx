@@ -803,30 +803,66 @@ const ManageListeningPage = () => {
             {/* Options for MCQ/Multiple Selection */}
             {(questionForm.type === 'mcq' || questionForm.type === 'multiple-selection') && (
               <div className="space-y-2">
-                <Label>Options</Label>
+                <Label>Options {questionForm.type === 'mcq' && '(click to mark as correct answer)'}</Label>
                 <div className="space-y-2">
-                  {(questionForm.options || []).map((option, idx) => (
-                    <div key={idx} className="flex gap-2">
-                      <span className="flex items-center justify-center w-8 h-10 text-sm font-medium text-muted-foreground">
-                        {String.fromCharCode(65 + idx)}.
-                      </span>
-                      <Input
-                        value={option}
-                        onChange={(e) => updateOption(idx, e.target.value)}
-                        placeholder={`Option ${String.fromCharCode(65 + idx)}`}
-                      />
-                      {(questionForm.options?.length || 0) > 2 && (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => removeOption(idx)}
-                          className="text-destructive"
+                  {(questionForm.options || []).map((option, idx) => {
+                    const optionLetter = String.fromCharCode(65 + idx);
+                    const isCorrect = questionForm.type === 'mcq' 
+                      ? questionForm.correctAnswer?.toUpperCase() === optionLetter
+                      : questionForm.correctAnswer?.toUpperCase().split(',').map(s => s.trim()).includes(optionLetter);
+                    
+                    return (
+                      <div key={idx} className="flex gap-2 items-center">
+                        {/* Clickable correct answer indicator */}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (questionForm.type === 'mcq') {
+                              // Single selection - set this as the correct answer
+                              setQuestionForm({ ...questionForm, correctAnswer: optionLetter });
+                            } else {
+                              // Multiple selection - toggle this option
+                              const current = questionForm.correctAnswer?.toUpperCase().split(',').map(s => s.trim()).filter(Boolean) || [];
+                              if (current.includes(optionLetter)) {
+                                current.splice(current.indexOf(optionLetter), 1);
+                              } else {
+                                current.push(optionLetter);
+                              }
+                              setQuestionForm({ ...questionForm, correctAnswer: current.sort().join(', ') });
+                            }
+                          }}
+                          className={`flex items-center justify-center w-8 h-8 rounded-full border-2 transition-all ${
+                            isCorrect 
+                              ? 'bg-green-500 border-green-500 text-white' 
+                              : 'border-gray-300 text-gray-400 hover:border-green-400 hover:text-green-500'
+                          }`}
+                          title={isCorrect ? 'This is the correct answer' : 'Click to mark as correct'}
                         >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      )}
-                    </div>
-                  ))}
+                          {isCorrect ? (
+                            <CheckCircle className="h-4 w-4" />
+                          ) : (
+                            <span className="text-sm font-medium">{optionLetter}</span>
+                          )}
+                        </button>
+                        <Input
+                          value={option}
+                          onChange={(e) => updateOption(idx, e.target.value)}
+                          placeholder={`Option ${optionLetter}`}
+                          className={isCorrect ? 'border-green-500 bg-green-50' : ''}
+                        />
+                        {(questionForm.options?.length || 0) > 2 && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => removeOption(idx)}
+                            className="text-destructive"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </div>
+                    );
+                  })}
                   <Button
                     variant="outline"
                     size="sm"
@@ -837,6 +873,9 @@ const ManageListeningPage = () => {
                     Add Option
                   </Button>
                 </div>
+                {questionForm.type === 'mcq' && !questionForm.correctAnswer && (
+                  <p className="text-xs text-amber-600">Click on an option letter to mark it as the correct answer</p>
+                )}
               </div>
             )}
 

@@ -749,21 +749,57 @@ const ManageReadingPage = () => {
               {/* MCQ Options */}
               {questionForm.type === 'mcq' && (
                 <div className="space-y-2">
-                  <Label>Options</Label>
-                  {questionForm.options?.map((option, idx) => (
-                    <div key={idx} className="flex items-center gap-2">
-                      <span className="text-sm font-medium w-6">{String.fromCharCode(65 + idx)}.</span>
-                      <Input
-                        value={option}
-                        onChange={(e) => {
-                          const newOptions = [...(questionForm.options || [])];
-                          newOptions[idx] = e.target.value;
-                          setQuestionForm({ ...questionForm, options: newOptions });
-                        }}
-                        placeholder={`Option ${String.fromCharCode(65 + idx)}`}
-                      />
-                    </div>
-                  ))}
+                  <Label>Options (click to mark as correct answer)</Label>
+                  {questionForm.options?.map((option, idx) => {
+                    const optionLetter = String.fromCharCode(65 + idx);
+                    const isCorrect = questionForm.correctAnswer?.toUpperCase() === optionLetter;
+                    
+                    return (
+                      <div key={idx} className="flex items-center gap-2">
+                        {/* Clickable correct answer indicator */}
+                        <button
+                          type="button"
+                          onClick={() => setQuestionForm({ ...questionForm, correctAnswer: optionLetter })}
+                          className={`flex items-center justify-center w-8 h-8 rounded-full border-2 transition-all flex-shrink-0 ${
+                            isCorrect 
+                              ? 'bg-green-500 border-green-500 text-white' 
+                              : 'border-gray-300 text-gray-400 hover:border-green-400 hover:text-green-500'
+                          }`}
+                          title={isCorrect ? 'This is the correct answer' : 'Click to mark as correct'}
+                        >
+                          {isCorrect ? (
+                            <CheckCircle className="h-4 w-4" />
+                          ) : (
+                            <span className="text-sm font-medium">{optionLetter}</span>
+                          )}
+                        </button>
+                        <Input
+                          value={option}
+                          onChange={(e) => {
+                            const newOptions = [...(questionForm.options || [])];
+                            newOptions[idx] = e.target.value;
+                            setQuestionForm({ ...questionForm, options: newOptions });
+                          }}
+                          placeholder={`Option ${optionLetter}`}
+                          className={isCorrect ? 'border-green-500 bg-green-50' : ''}
+                        />
+                        {(questionForm.options?.length || 0) > 2 && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => {
+                              const newOptions = questionForm.options?.filter((_, i) => i !== idx);
+                              setQuestionForm({ ...questionForm, options: newOptions });
+                            }}
+                            className="text-destructive flex-shrink-0"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </div>
+                    );
+                  })}
                   <Button
                     type="button"
                     variant="outline"
@@ -776,6 +812,9 @@ const ManageReadingPage = () => {
                     <Plus className="h-4 w-4 mr-2" />
                     Add Option
                   </Button>
+                  {!questionForm.correctAnswer && (
+                    <p className="text-xs text-amber-600">Click on an option letter to mark it as the correct answer</p>
+                  )}
                 </div>
               )}
 
@@ -852,21 +891,51 @@ const ManageReadingPage = () => {
                     </Select>
                   </div>
                   <div className="space-y-2">
-                    <Label>Options</Label>
-                    {questionForm.options?.map((option, idx) => (
-                      <div key={idx} className="flex items-center gap-2">
-                        <span className="text-sm font-medium w-6">{String.fromCharCode(65 + idx)}.</span>
-                        <Input
-                          value={option}
-                          onChange={(e) => {
-                            const newOptions = [...(questionForm.options || [])];
-                            newOptions[idx] = e.target.value;
-                            setQuestionForm({ ...questionForm, options: newOptions });
-                          }}
-                          placeholder={`Option ${String.fromCharCode(65 + idx)}`}
-                        />
-                      </div>
-                    ))}
+                    <Label>Options (click to toggle correct answers)</Label>
+                    {questionForm.options?.map((option, idx) => {
+                      const optionLetter = String.fromCharCode(65 + idx);
+                      const currentAnswers = questionForm.correctAnswer?.toUpperCase().split(',').map(s => s.trim()).filter(Boolean) || [];
+                      const isCorrect = currentAnswers.includes(optionLetter);
+                      
+                      return (
+                        <div key={idx} className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const current = [...currentAnswers];
+                              if (current.includes(optionLetter)) {
+                                current.splice(current.indexOf(optionLetter), 1);
+                              } else {
+                                current.push(optionLetter);
+                              }
+                              setQuestionForm({ ...questionForm, correctAnswer: current.sort().join(', ') });
+                            }}
+                            className={`flex items-center justify-center w-8 h-8 rounded-full border-2 transition-all flex-shrink-0 ${
+                              isCorrect 
+                                ? 'bg-green-500 border-green-500 text-white' 
+                                : 'border-gray-300 text-gray-400 hover:border-green-400 hover:text-green-500'
+                            }`}
+                            title={isCorrect ? 'This is a correct answer' : 'Click to mark as correct'}
+                          >
+                            {isCorrect ? (
+                              <CheckCircle className="h-4 w-4" />
+                            ) : (
+                              <span className="text-sm font-medium">{optionLetter}</span>
+                            )}
+                          </button>
+                          <Input
+                            value={option}
+                            onChange={(e) => {
+                              const newOptions = [...(questionForm.options || [])];
+                              newOptions[idx] = e.target.value;
+                              setQuestionForm({ ...questionForm, options: newOptions });
+                            }}
+                            placeholder={`Option ${optionLetter}`}
+                            className={isCorrect ? 'border-green-500 bg-green-50' : ''}
+                          />
+                        </div>
+                      );
+                    })}
                     <Button
                       type="button"
                       variant="outline"
@@ -879,14 +948,6 @@ const ManageReadingPage = () => {
                       <Plus className="h-4 w-4 mr-2" />
                       Add Option
                     </Button>
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Correct Answers (comma-separated, e.g., "B,C")</Label>
-                    <Input
-                      value={questionForm.correctAnswer}
-                      onChange={(e) => setQuestionForm({ ...questionForm, correctAnswer: e.target.value })}
-                      placeholder="e.g., B,C"
-                    />
                   </div>
                 </>
               )}
@@ -914,29 +975,6 @@ const ManageReadingPage = () => {
                 </>
               )}
 
-              {/* MCQ Correct Answer */}
-              {questionForm.type === 'mcq' && (
-                <div className="space-y-2">
-                  <Label>Correct Answer</Label>
-                  <Select
-                    value={questionForm.correctAnswer}
-                    onValueChange={(value) => setQuestionForm({ ...questionForm, correctAnswer: value })}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select correct answer" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {questionForm.options?.filter(o => o.trim()).map((option, idx) => (
-                        <SelectItem key={idx} value={option}>
-                          {String.fromCharCode(65 + idx)}. {option}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
-
-              {/* Auto Mark Toggle */}
               {questionForm.type !== 'instruction' && (
                 <div className="flex items-center gap-2">
                   <Switch
