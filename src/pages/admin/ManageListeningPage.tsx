@@ -63,6 +63,7 @@ interface ContentData {
   _id?: string;
   sectionType: string;
   isActive: boolean;
+  useGeneralContent?: boolean;  // For academic: use general questions
   // Section-level audio (single 30-min clip)
   listeningAudioUrl?: string;
   listeningAudioTitle?: string;
@@ -118,6 +119,7 @@ const ManageListeningPage = () => {
   const [questionDialogOpen, setQuestionDialogOpen] = useState(false);
   const [editingQuestion, setEditingQuestion] = useState<Question | null>(null);
   const [editingPartNumber, setEditingPartNumber] = useState<number>(1);
+  const [useGeneralContent, setUseGeneralContent] = useState(false);
 
   // Form state for question dialog
   const [questionForm, setQuestionForm] = useState<Partial<Question>>({
@@ -141,6 +143,9 @@ const ManageListeningPage = () => {
       
       if (data.success && data.data) {
         setContent(data.data);
+        if (examType === 'academic') {
+          setUseGeneralContent(data.data.useGeneralContent ?? false);
+        }
       } else {
         // Initialize empty content for this exam type
         setContent({
@@ -211,6 +216,21 @@ const ManageListeningPage = () => {
       }
     } catch (error) {
       toast.error('Failed to toggle status');
+    }
+  };
+
+  const toggleUseGeneralContentHandler = async () => {
+    try {
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/free-assessment-content/listening/toggle-use-general?examType=${examType}`, {
+        method: 'PATCH'
+      });
+      const data = await response.json();
+      if (data.success) {
+        setUseGeneralContent(data.data.useGeneralContent);
+        toast.success(data.message);
+      }
+    } catch (error) {
+      toast.error('Failed to toggle use general content');
     }
   };
 
@@ -429,8 +449,38 @@ const ManageListeningPage = () => {
           </div>
         </div>
 
+        {/* Use General Content Toggle - Only for Academic */}
+        {examType === 'academic' && (
+          <div className="glass rounded-xl p-4 border-2 border-blue-500/30 bg-blue-500/5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-lg bg-blue-500/10">
+                  <Music className="h-5 w-5 text-blue-600" />
+                </div>
+                <div>
+                  <h3 className="font-semibold text-foreground">Use General Listening Questions</h3>
+                  <p className="text-sm text-muted-foreground">
+                    Enable to use the same questions from General Listening section for Academic exams
+                  </p>
+                </div>
+              </div>
+              <Switch
+                checked={useGeneralContent}
+                onCheckedChange={toggleUseGeneralContentHandler}
+                className="data-[state=checked]:bg-blue-600"
+              />
+            </div>
+            {useGeneralContent && (
+              <div className="mt-3 p-3 rounded-lg bg-blue-500/10 text-sm text-blue-700 dark:text-blue-300">
+                ✓ Academic Listening exam will display questions from the General Listening section.
+                Content below is disabled while this is active.
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Main Audio Section - Single 30-minute clip */}
-        <div className="glass rounded-xl p-6 space-y-4 border-2 border-primary/20">
+        <div className={`glass rounded-xl p-6 space-y-4 border-2 border-primary/20 ${useGeneralContent ? 'opacity-50 pointer-events-none' : ''}`}>
           <div className="flex items-center gap-2 text-lg font-semibold">
             <Music className="h-5 w-5 text-primary" />
             Main Audio (30 Minutes)
@@ -545,6 +595,7 @@ const ManageListeningPage = () => {
         </div>
 
         {/* Parts Tabs - Questions Only */}
+        <div className={useGeneralContent ? 'opacity-50 pointer-events-none' : ''}>
         <Tabs value={activePart} onValueChange={setActivePart}>
           <TabsList className="grid w-full grid-cols-4">
             {[1, 2, 3, 4].map(num => {
@@ -687,6 +738,7 @@ const ManageListeningPage = () => {
             );
           })}
         </Tabs>
+        </div>
       </div>
 
       {/* Add/Edit Question Dialog */}
