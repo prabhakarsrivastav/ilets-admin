@@ -284,7 +284,7 @@ const BookingsPage = () => {
               variant="ghost"
               size="icon"
               title="View Submission"
-              onClick={() => navigate(`/admin/evaluations/${item.assessmentId}`)}
+              onClick={() => navigate(`/admin/evaluate/${item.assessmentId}`)}
             >
               <FileText className="w-4 h-4 text-primary" />
             </Button>
@@ -525,7 +525,7 @@ const BookingsPage = () => {
                 </>
               )}
               {selectedBooking?.assessmentId && (
-                 <Button variant="outline" onClick={() => navigate(`/admin/evaluations/${selectedBooking.assessmentId}`)}>
+                 <Button variant="outline" onClick={() => navigate(`/admin/evaluate/${selectedBooking.assessmentId}`)}>
                   <FileText className="w-4 h-4 mr-2 text-primary" />
                   View Submission
                 </Button>
