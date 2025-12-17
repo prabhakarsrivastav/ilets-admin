@@ -19,6 +19,8 @@ import FreeAssessmentsPage from "./pages/admin/FreeAssessmentsPage";
 import ManageListeningPage from "./pages/admin/ManageListeningPage";
 import ManageReadingPage from "./pages/admin/ManageReadingPage";
 import ManageWritingPage from "./pages/admin/ManageWritingPage";
+import SchedulerPage from "./pages/admin/SchedulerPage";
+import EvaluationPage from "./pages/admin/EvaluationPage";
 
 const queryClient = new QueryClient();
 
@@ -71,9 +73,19 @@ const AppRoutes = () => {
           <CreateAssessmentPage />
         </ProtectedRoute>
       } />
+      <Route path="/admin/scheduler" element={
+        <ProtectedRoute>
+          <SchedulerPage />
+        </ProtectedRoute>
+      } />
       <Route path="/admin/bookings" element={
         <ProtectedRoute>
           <BookingsPage />
+        </ProtectedRoute>
+      } />
+      <Route path="/admin/evaluate/:id" element={
+        <ProtectedRoute>
+          <EvaluationPage />
         </ProtectedRoute>
       } />
       <Route path="/admin/users" element={

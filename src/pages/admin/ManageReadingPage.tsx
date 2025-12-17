@@ -44,6 +44,7 @@ interface Passage {
   title: string;
   content: string;
   imageUrl?: string;
+  isActive?: boolean;
   sectionLabels?: string[];
   questions: Question[];
 }
@@ -203,7 +204,7 @@ const ManageReadingPage = () => {
       ...content,
       readingPassages: [
         ...content.readingPassages,
-        { passageNumber: newPassageNumber, title: '', content: '', imageUrl: '', questions: [] }
+        { passageNumber: newPassageNumber, title: '', content: '', imageUrl: '', isActive: true, questions: [] }
       ]
     });
     setActivePassage(String(newPassageNumber));
@@ -469,19 +470,21 @@ const ManageReadingPage = () => {
         {/* Passages Tabs */}
         <div className={useGeneralContent ? 'opacity-50 pointer-events-none' : ''}>
         <Tabs value={activePassage} onValueChange={setActivePassage}>
-          <div className="flex items-center justify-between mb-4">
-            <TabsList>
-              {content?.readingPassages.map((passage) => (
-                <TabsTrigger key={passage.passageNumber} value={String(passage.passageNumber)}>
-                  <FileText className="h-4 w-4 mr-2" />
-                  Passage {passage.passageNumber}
-                  <span className="ml-2 text-xs bg-muted px-1.5 py-0.5 rounded">
-                    {passage.questions?.filter(q => q.type !== 'instruction').length || 0}
-                  </span>
-                </TabsTrigger>
-              ))}
-            </TabsList>
-            <Button onClick={addPassage} variant="outline" size="sm" className="gap-2">
+          <div className="flex items-center justify-between gap-4 mb-4">
+            <div className="flex-1 overflow-x-auto pb-2">
+              <TabsList className="h-auto w-max justify-start">
+                {content?.readingPassages.map((passage) => (
+                  <TabsTrigger key={passage.passageNumber} value={String(passage.passageNumber)}>
+                    <FileText className="h-4 w-4 mr-2" />
+                    Passage {passage.passageNumber}
+                    <span className="ml-2 text-xs bg-muted px-1.5 py-0.5 rounded">
+                      {passage.questions?.filter(q => q.type !== 'instruction').length || 0}
+                    </span>
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </div>
+            <Button onClick={addPassage} variant="outline" size="sm" className="gap-2 flex-shrink-0">
               <Plus className="h-4 w-4" />
               Add Passage
             </Button>
@@ -500,6 +503,15 @@ const ManageReadingPage = () => {
                       </CardTitle>
                       <CardDescription>Enter the reading passage title and content</CardDescription>
                     </div>
+                    <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 bg-secondary/30 px-3 py-1.5 rounded-md border text-sm mr-2">
+                        <Label htmlFor={`active-switch-${passage.passageNumber}`} className="cursor-pointer">Active</Label>
+                        <Switch
+                          id={`active-switch-${passage.passageNumber}`}
+                          checked={passage.isActive !== false}
+                          onCheckedChange={(checked) => updatePassage(passage.passageNumber, 'isActive', checked)}
+                        />
+                      </div>
                     {content.readingPassages.length > 1 && (
                       <Button 
                         variant="destructive" 
@@ -510,6 +522,7 @@ const ManageReadingPage = () => {
                         Remove Passage
                       </Button>
                     )}
+                  </div>
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-4">

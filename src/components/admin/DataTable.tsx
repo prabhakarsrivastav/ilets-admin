@@ -14,7 +14,7 @@ interface DataTableProps<T> {
   onRowClick?: (item: T) => void;
 }
 
-export function DataTable<T extends { id: string | number }>({ 
+export function DataTable<T>({ 
   data, 
   columns,
   onRowClick 
@@ -41,7 +41,7 @@ export function DataTable<T extends { id: string | number }>({
           <tbody>
             {data.map((item, index) => (
               <tr 
-                key={item.id}
+                key={(item as any).id || (item as any)._id || index}
                 onClick={() => onRowClick?.(item)}
                 className={cn(
                   "border-b border-border/30 last:border-0 transition-colors",

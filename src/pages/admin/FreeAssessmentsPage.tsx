@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { AdminLayout } from '@/components/admin/AdminLayout';
 import { DataTable } from '@/components/admin/DataTable';
 import { StatusBadge } from '@/components/admin/StatusBadge';
@@ -12,7 +13,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog';
-import { Search, Users, CheckCircle, Clock, TrendingUp, User, Mail, Phone, Globe, Calendar, Activity } from 'lucide-react';
+import { Search, Users, CheckCircle, Clock, TrendingUp, User, Mail, Phone, Globe, Calendar, Activity, ChevronLeft, ChevronRight, ClipboardCheck } from 'lucide-react';
 import { toast } from 'sonner';
 
 interface FreeAssessment {
@@ -44,14 +45,20 @@ interface Stats {
 
 const stepLabels: Record<number, string> = {
   1: 'Personal Info',
-  2: 'Listening',
-  3: 'Reading',
-  4: 'Writing',
-  5: 'Booking',
-  6: 'Completed',
+  2: 'Audio Check',
+  3: 'Listening',
+  4: 'Reading',
+  5: 'Writing',
+  6: 'Speaking Disclaimer',
+  7: 'Booking',
+  8: 'Completed',
 };
 
+const TOTAL_STEPS = 8;
+const TOTAL_SECTIONS = 6; // personal-info, listening, reading, writing, speaking, booking
+
 const FreeAssessmentsPage = () => {
+  const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
   const [assessments, setAssessments] = useState<FreeAssessment[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
@@ -59,6 +66,10 @@ const FreeAssessmentsPage = () => {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [selectedAssessment, setSelectedAssessment] = useState<FreeAssessmentWithId | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
 
   useEffect(() => {
     fetchAssessments();
@@ -99,8 +110,18 @@ const FreeAssessmentsPage = () => {
       a.personalInfo.email.toLowerCase().includes(searchQuery.toLowerCase())
   ).map(a => ({ ...a, id: a._id }));
 
+  // Pagination logic
+  const totalPages = Math.ceil(filteredAssessments.length / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const paginatedAssessments = filteredAssessments.slice(startIndex, startIndex + itemsPerPage);
+  
+  // Reset to page 1 when search or filter changes
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, statusFilter]);
+
   const getProgressBadges = (completedSections: string[]) => {
-    const sections = ['personal-info', 'listening', 'reading', 'writing', 'booking'];
+    const sections = ['personal-info', 'listening', 'reading', 'writing', 'speaking', 'booking'];
     return (
       <div className="flex gap-1">
         {sections.map((section) => (
@@ -133,7 +154,7 @@ const FreeAssessmentsPage = () => {
       render: (item: FreeAssessmentWithId) => (
         <div>
           <p className="font-medium">{stepLabels[item.progress.currentStep] || 'Unknown'}</p>
-          <p className="text-xs text-muted-foreground">Step {item.progress.currentStep}/6</p>
+          <p className="text-xs text-muted-foreground">Step {Math.min(item.progress.currentStep, TOTAL_STEPS)}/{TOTAL_STEPS}</p>
         </div>
       ),
     },
@@ -144,7 +165,7 @@ const FreeAssessmentsPage = () => {
         <div className="flex items-center gap-2">
           {getProgressBadges(item.progress.completedSections)}
           <span className="text-xs text-muted-foreground">
-            {item.progress.completedSections.length}/5
+            {item.progress.completedSections.length}/{TOTAL_SECTIONS}
           </span>
         </div>
       ),
@@ -257,14 +278,70 @@ const FreeAssessmentsPage = () => {
             No assessments found. Users will appear here when they start the free assessment.
           </div>
         ) : (
-          <DataTable 
-            data={filteredAssessments} 
-            columns={columns} 
-            onRowClick={(item) => {
-              setSelectedAssessment(item as FreeAssessmentWithId);
-              setDialogOpen(true);
-            }}
-          />
+          <>
+            <DataTable 
+              data={paginatedAssessments} 
+              columns={columns} 
+              onRowClick={(item) => {
+                setSelectedAssessment(item as FreeAssessmentWithId);
+                setDialogOpen(true);
+              }}
+            />
+            
+            {/* Pagination Controls */}
+            {totalPages > 1 && (
+              <div className="flex items-center justify-between mt-4 px-2">
+                <p className="text-sm text-muted-foreground">
+                  Showing {startIndex + 1} to {Math.min(startIndex + itemsPerPage, filteredAssessments.length)} of {filteredAssessments.length} entries
+                </p>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                    disabled={currentPage === 1}
+                  >
+                    <ChevronLeft className="w-4 h-4 mr-1" />
+                    Previous
+                  </Button>
+                  <div className="flex items-center gap-1">
+                    {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                      let pageNum: number;
+                      if (totalPages <= 5) {
+                        pageNum = i + 1;
+                      } else if (currentPage <= 3) {
+                        pageNum = i + 1;
+                      } else if (currentPage >= totalPages - 2) {
+                        pageNum = totalPages - 4 + i;
+                      } else {
+                        pageNum = currentPage - 2 + i;
+                      }
+                      return (
+                        <Button
+                          key={pageNum}
+                          variant={currentPage === pageNum ? 'default' : 'outline'}
+                          size="sm"
+                          onClick={() => setCurrentPage(pageNum)}
+                          className="w-8 h-8 p-0"
+                        >
+                          {pageNum}
+                        </Button>
+                      );
+                    })}
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                    disabled={currentPage === totalPages}
+                  >
+                    Next
+                    <ChevronRight className="w-4 h-4 ml-1" />
+                  </Button>
+                </div>
+              </div>
+            )}
+          </>
         )}
       </div>
 
@@ -326,7 +403,7 @@ const FreeAssessmentsPage = () => {
                     <Activity className="h-4 w-4 text-muted-foreground" />
                     <div>
                       <p className="text-xs text-muted-foreground">Current Step</p>
-                      <p className="font-medium">{stepLabels[selectedAssessment.progress.currentStep] || 'Unknown'} (Step {selectedAssessment.progress.currentStep}/6)</p>
+                      <p className="font-medium">{stepLabels[selectedAssessment.progress.currentStep] || 'Unknown'} (Step {Math.min(selectedAssessment.progress.currentStep, TOTAL_STEPS)}/{TOTAL_STEPS})</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-3">
@@ -334,7 +411,7 @@ const FreeAssessmentsPage = () => {
                     <div>
                       <p className="text-xs text-muted-foreground">Completed Sections</p>
                       <div className="flex gap-1 mt-1">
-                        {['personal-info', 'listening', 'reading', 'writing', 'booking'].map((section) => (
+                        {['personal-info', 'listening', 'reading', 'writing', 'speaking', 'booking'].map((section) => (
                           <span
                             key={section}
                             className={`px-2 py-0.5 rounded text-xs ${
@@ -366,12 +443,18 @@ const FreeAssessmentsPage = () => {
                 </div>
               </div>
 
-              {/* Status */}
+              {/* Status & Evaluate */}
               <div className="flex items-center justify-between pt-4 border-t">
-                <span className="text-sm text-muted-foreground">Status</span>
-                <StatusBadge
-                  status={selectedAssessment.status === 'completed' ? 'completed' : selectedAssessment.status === 'in-progress' ? 'pending' : 'cancelled'}
-                />
+                <div className="flex items-center gap-2">
+                  <span className="text-sm text-muted-foreground">Status</span>
+                  <StatusBadge
+                    status={selectedAssessment.status === 'completed' ? 'completed' : selectedAssessment.status === 'in-progress' ? 'pending' : 'cancelled'}
+                  />
+                </div>
+                <Button onClick={() => navigate(`/admin/evaluate/${selectedAssessment._id}`)}>
+                  <ClipboardCheck className="w-4 h-4 mr-2" />
+                  Evaluate
+                </Button>
               </div>
             </div>
           )}

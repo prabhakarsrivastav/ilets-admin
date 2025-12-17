@@ -16,7 +16,8 @@ import {
   Settings,
   Headphones,
   BookOpen,
-  PenTool
+  PenTool,
+  CalendarClock
 } from 'lucide-react';
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
@@ -25,6 +26,7 @@ const navItems = [
   { title: 'Dashboard', url: '/admin', icon: LayoutDashboard },
   { title: 'Free Assessment Submissions', url: '/admin/free-assessments', icon: ClipboardList },
   { title: 'Mock Assessments', url: '/admin/assessments', icon: FileText },
+  { title: 'Scheduler', url: '/admin/scheduler', icon: CalendarClock },
   { title: 'Bookings', url: '/admin/bookings', icon: Calendar },
   { title: 'Users', url: '/admin/users', icon: Users },
   { title: 'Submissions', url: '/admin/submissions', icon: Send },
