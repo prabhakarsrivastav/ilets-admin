@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { AdminLayout } from '@/components/admin/AdminLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -24,12 +24,12 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog';
-import { 
-  Plus, 
-  Trash2, 
-  Save, 
-  Upload, 
-  Music, 
+import {
+  Plus,
+  Trash2,
+  Save,
+  Upload,
+  Music,
   HelpCircle,
   GripVertical,
   CheckCircle,
@@ -61,6 +61,7 @@ interface ListeningPart {
 
 interface ContentData {
   _id?: string;
+  setName?: string;
   sectionType: string;
   isActive: boolean;
   useGeneralContent?: boolean;  // For academic: use general questions
@@ -71,6 +72,12 @@ interface ContentData {
   // Parts with questions only
   listeningParts: ListeningPart[];
   totalQuestions: number;
+}
+
+interface AssessmentSet {
+  _id: string;
+  setName: string;
+  isActive: boolean;
 }
 
 const questionTypes = [
@@ -87,18 +94,22 @@ const ManageListeningPage = () => {
   const urlParams = new URLSearchParams(window.location.search);
   const pathParts = window.location.pathname.split('/');
   const examType = pathParts[pathParts.length - 1] === 'academic' ? 'academic' : 'general';
-  
+
+  const [sets, setSets] = useState<AssessmentSet[]>([]);
+  const [selectedSetId, setSelectedSetId] = useState<string | 'new'>('');
+  const [newSetName, setNewSetName] = useState('');
+
   const [content, setContent] = useState<ContentData | null>(null);
 
   // Helper to get the correct audio URL for playback
   const getAudioPlaybackUrl = (audioUrl: string) => {
     if (!audioUrl) return '';
-    
+
     // Cloudinary URLs are already absolute - use directly
     if (audioUrl.includes('cloudinary.com') || audioUrl.includes('res.cloudinary')) {
       return audioUrl;
     }
-    
+
     // Remove trailing slash from API URL to prevent double slashes
     const baseUrl = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
     // If it's a relative path, prepend API URL
@@ -132,15 +143,62 @@ const ManageListeningPage = () => {
   });
 
   useEffect(() => {
-    fetchContent();
+    fetchSets();
   }, [examType]);
 
-  const fetchContent = async () => {
+  useEffect(() => {
+    if (selectedSetId && selectedSetId !== 'new') {
+      fetchContent(selectedSetId);
+    } else if (selectedSetId === 'new') {
+      // Initialize empty content for a new set
+      setContent({
+        sectionType: 'listening',
+        isActive: false,
+        setName: newSetName || 'New Set',
+        listeningAudioUrl: '',
+        listeningAudioTitle: '',
+        listeningAudioDescription: '',
+        listeningParts: [
+          { partNumber: 1, audioUrl: '', audioTitle: '', questions: [] },
+          { partNumber: 2, audioUrl: '', audioTitle: '', questions: [] },
+          { partNumber: 3, audioUrl: '', audioTitle: '', questions: [] },
+          { partNumber: 4, audioUrl: '', audioTitle: '', questions: [] },
+        ],
+        totalQuestions: 0
+      });
+    }
+  }, [selectedSetId, examType]);
+
+  const fetchSets = async () => {
+    try {
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/free-assessment-content/sets/listening?examType=${examType}`);
+      const data = await response.json();
+      if (data.success) {
+        setSets(data.data);
+        if (data.data.length > 0) {
+          const activeSet = data.data.find((s: AssessmentSet) => s.isActive);
+          setSelectedSetId(activeSet ? activeSet._id : data.data[0]._id);
+        } else {
+          setSelectedSetId('new');
+          setNewSetName('Default Set');
+        }
+      }
+    } catch (error) {
+      console.error("Error fetching sets:", error);
+      toast.error("Failed to load sets");
+    }
+  };
+
+  const fetchContent = async (setId?: string) => {
     try {
       setLoading(true);
-      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/free-assessment-content/listening?examType=${examType}`);
+      const url = setId
+        ? `${import.meta.env.VITE_API_URL}/api/free-assessment-content/listening?examType=${examType}&setId=${setId}`
+        : `${import.meta.env.VITE_API_URL}/api/free-assessment-content/listening?examType=${examType}`;
+
+      const response = await fetch(url);
       const data = await response.json();
-      
+
       if (data.success && data.data) {
         setContent(data.data);
         if (examType === 'academic') {
@@ -173,14 +231,19 @@ const ManageListeningPage = () => {
 
   const saveContent = async () => {
     if (!content) return;
-    
+
     setSaving(true);
     try {
+      const isNew = selectedSetId === 'new';
+      const actualSetName = isNew ? (newSetName || 'New Set') : content.setName;
+
       const response = await fetch(`${import.meta.env.VITE_API_URL}/api/free-assessment-content/listening`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           examType,
+          setId: isNew ? undefined : content._id,
+          setName: actualSetName,
           listeningParts: content.listeningParts,
           isActive: content.isActive,
           listeningAudioUrl: content.listeningAudioUrl,
@@ -188,11 +251,15 @@ const ManageListeningPage = () => {
           listeningAudioDescription: content.listeningAudioDescription
         })
       });
-      
+
       const data = await response.json();
       if (data.success) {
         toast.success(`${examType === 'academic' ? 'Academic' : 'General'} content saved successfully!`);
         setContent(data.data);
+        if (isNew) {
+          setSelectedSetId(data.data._id);
+        }
+        await fetchSets(); // Refresh the list of sets
       } else {
         toast.error(data.message || 'Failed to save');
       }
@@ -205,17 +272,44 @@ const ManageListeningPage = () => {
   };
 
   const toggleActive = async () => {
+    if (!content?._id) return;
     try {
       const response = await fetch(`${import.meta.env.VITE_API_URL}/api/free-assessment-content/listening/toggle?examType=${examType}`, {
-        method: 'PATCH'
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ setId: content._id })
       });
       const data = await response.json();
       if (data.success) {
         setContent(prev => prev ? { ...prev, isActive: data.data.isActive } : null);
         toast.success(data.message);
+        await fetchSets(); // Refresh sets to update active badges
       }
     } catch (error) {
       toast.error('Failed to toggle status');
+    }
+  };
+
+  const deleteSet = async () => {
+    if (!content?._id) return;
+    if (!window.confirm('Are you sure you want to delete this entire assessment set? This action cannot be undone.')) {
+      return;
+    }
+
+    try {
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/free-assessment-content/set/${content._id}`, {
+        method: 'DELETE'
+      });
+      const data = await response.json();
+      if (data.success) {
+        toast.success('Assessment set deleted');
+        await fetchSets(); // Refresh list, which will auto-select another set or 'new'
+      } else {
+        toast.error(data.message || 'Failed to delete set');
+      }
+    } catch (error) {
+      console.error('Error deleting set:', error);
+      toast.error('Failed to delete set');
     }
   };
 
@@ -236,7 +330,7 @@ const ManageListeningPage = () => {
 
   const updatePartField = (partNumber: number, field: keyof ListeningPart, value: string) => {
     if (!content) return;
-    
+
     setContent({
       ...content,
       listeningParts: content.listeningParts.map(part =>
@@ -288,7 +382,7 @@ const ManageListeningPage = () => {
       toast.error('Please fill in the text');
       return;
     }
-    
+
     // For non-instruction types with autoMark enabled, require correct answer
     if (questionForm.type !== 'instruction' && questionForm.autoMark && !questionForm.correctAnswer) {
       toast.error('Please fill in the correct answer');
@@ -298,7 +392,7 @@ const ManageListeningPage = () => {
     const part = content.listeningParts.find(p => p.partNumber === editingPartNumber);
     if (!part) return;
     let questions: Question[];
-    
+
     if (editingQuestion) {
       // Update existing question
       questions = part.questions.map(q =>
@@ -344,9 +438,9 @@ const ManageListeningPage = () => {
       ...content,
       listeningParts: content.listeningParts.map(part => {
         if (part.partNumber !== partNumber) return part;
-        
+
         const filteredItems = part.questions.filter(q => q.questionNumber !== questionNumber);
-        
+
         // Renumber only actual questions, keep instruction IDs as-is
         let questionCount = 0;
         const renumbered = filteredItems.map(q => {
@@ -357,7 +451,7 @@ const ManageListeningPage = () => {
             return { ...q, questionNumber: questionCount };
           }
         });
-        
+
         return { ...part, questions: renumbered };
       })
     });
@@ -384,7 +478,7 @@ const ManageListeningPage = () => {
 
   const getTotalQuestions = () => {
     if (!content) return 0;
-    return content.listeningParts.reduce((acc, part) => 
+    return content.listeningParts.reduce((acc, part) =>
       acc + part.questions.filter(q => q.type !== 'instruction').length, 0
     );
   };
@@ -409,26 +503,53 @@ const ManageListeningPage = () => {
               <h1 className="text-3xl font-bold text-foreground">
                 Manage {examType === 'academic' ? 'Academic' : 'General'} Listening
               </h1>
-              <span className={`px-3 py-1 rounded-full text-sm font-medium ${
-                examType === 'academic' 
-                  ? 'bg-blue-500/10 text-blue-600 border border-blue-500/30' 
-                  : 'bg-green-500/10 text-green-600 border border-green-500/30'
-              }`}>
+              <span className={`px-3 py-1 rounded-full text-sm font-medium ${examType === 'academic'
+                ? 'bg-blue-500/10 text-blue-600 border border-blue-500/30'
+                : 'bg-green-500/10 text-green-600 border border-green-500/30'
+                }`}>
                 {examType === 'academic' ? 'Academic' : 'General'}
               </span>
             </div>
             <p className="text-muted-foreground mt-1">
-              Add audio clips and questions for {examType === 'academic' ? 'IELTS Academic' : 'IELTS General'} listening test
+              Manage question sets for {examType === 'academic' ? 'IELTS Academic' : 'IELTS General'} listening test
             </p>
           </div>
           <div className="flex items-center gap-3">
             <div className="text-sm text-muted-foreground">
               {getTotalQuestions()}/40 questions
             </div>
+
+            {/* Set Management UI */}
+            <div className="flex ml-4 items-center space-x-2">
+              <Select value={selectedSetId} onValueChange={setSelectedSetId}>
+                <SelectTrigger className="w-[180px]">
+                  <SelectValue placeholder="Select a set" />
+                </SelectTrigger>
+                <SelectContent>
+                  {sets.map((set) => (
+                    <SelectItem key={set._id} value={set._id}>
+                      {set.setName} {set.isActive && "(Active)"}
+                    </SelectItem>
+                  ))}
+                  <SelectItem value="new">+ Create New Set</SelectItem>
+                </SelectContent>
+              </Select>
+
+              {selectedSetId === 'new' && (
+                <Input
+                  placeholder="New set name..."
+                  value={newSetName}
+                  onChange={e => setNewSetName(e.target.value)}
+                  className="w-[150px]"
+                />
+              )}
+            </div>
+
             <Button
               variant={content?.isActive ? "default" : "outline"}
               onClick={toggleActive}
               className="gap-2"
+              disabled={selectedSetId === 'new'}
             >
               {content?.isActive ? (
                 <>
@@ -442,7 +563,14 @@ const ManageListeningPage = () => {
                 </>
               )}
             </Button>
-            <Button onClick={saveContent} disabled={saving} className="gap-2">
+
+            {selectedSetId !== 'new' && (
+              <Button variant="destructive" onClick={deleteSet} className="gap-2">
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            )}
+
+            <Button onClick={saveContent} disabled={saving || (selectedSetId === 'new' && !newSetName.trim())} className="gap-2">
               <Save className="h-4 w-4" />
               {saving ? 'Saving...' : 'Save All'}
             </Button>
@@ -515,20 +643,20 @@ const ManageListeningPage = () => {
                     onChange={async (e) => {
                       const file = e.target.files?.[0];
                       if (!file) return;
-                      
+
                       const formData = new FormData();
                       formData.append('audio', file);
-                      
+
                       // Show appropriate loading message based on file size
                       const fileSizeMB = Math.round(file.size / 1024 / 1024);
                       const isLargeFile = file.size > 5 * 1024 * 1024; // >5MB
-                      
+
                       if (isLargeFile) {
                         toast.loading(`Compressing ${fileSizeMB}MB audio... (this may take 30-60 seconds)`, { id: 'upload-main', duration: 120000 });
                       } else {
                         toast.loading('Uploading audio...', { id: 'upload-main' });
                       }
-                      
+
                       try {
                         // Update toast after a delay for large files
                         let uploadNotified = false;
@@ -539,17 +667,17 @@ const ManageListeningPage = () => {
                             }
                           }, 30000); // After 30 seconds, assume compression is done
                         }
-                        
+
                         const response = await fetch(
                           `${import.meta.env.VITE_API_URL}/api/free-assessment-content/upload/audio`,
                           { method: 'POST', body: formData }
                         );
                         uploadNotified = true;
                         const data = await response.json();
-                        
+
                         if (data.success) {
                           setContent(prev => prev ? { ...prev, listeningAudioUrl: data.data.audioUrl } : null);
-                          const compressionInfo = data.data.originalSize && data.data.size 
+                          const compressionInfo = data.data.originalSize && data.data.size
                             ? ` (${Math.round(data.data.originalSize / 1024 / 1024)}MB → ${Math.round(data.data.size / 1024 / 1024)}MB)`
                             : '';
                           toast.success(`Audio uploaded successfully!${compressionInfo}`, { id: 'upload-main' });
@@ -596,148 +724,148 @@ const ManageListeningPage = () => {
 
         {/* Parts Tabs - Questions Only */}
         <div className={useGeneralContent ? 'opacity-50 pointer-events-none' : ''}>
-        <Tabs value={activePart} onValueChange={setActivePart}>
-          <TabsList className="grid w-full grid-cols-4">
+          <Tabs value={activePart} onValueChange={setActivePart}>
+            <TabsList className="grid w-full grid-cols-4">
+              {[1, 2, 3, 4].map(num => {
+                const part = content?.listeningParts.find(p => p.partNumber === num);
+                const qCount = part?.questions.filter(q => q.type !== 'instruction').length || 0;
+                return (
+                  <TabsTrigger key={num} value={String(num)} className="gap-2">
+                    Part {num}
+                    <span className={`text-xs px-1.5 py-0.5 rounded ${qCount === 10 ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'}`}>
+                      {qCount}/10
+                    </span>
+                  </TabsTrigger>
+                );
+              })}
+            </TabsList>
+
             {[1, 2, 3, 4].map(num => {
               const part = content?.listeningParts.find(p => p.partNumber === num);
-              const qCount = part?.questions.filter(q => q.type !== 'instruction').length || 0;
+              if (!part) return null;
+
               return (
-                <TabsTrigger key={num} value={String(num)} className="gap-2">
-                  Part {num}
-                  <span className={`text-xs px-1.5 py-0.5 rounded ${qCount === 10 ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'}`}>
-                    {qCount}/10
-                  </span>
-                </TabsTrigger>
+                <TabsContent key={num} value={String(num)} className="space-y-6">
+                  {/* Questions Section */}
+                  <div className="glass rounded-xl p-6 space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2 text-lg font-semibold">
+                        <HelpCircle className="h-5 w-5 text-primary" />
+                        Questions ({part.questions.filter(q => q.type !== 'instruction').length}/10)
+                      </div>
+                      <div className="flex gap-2">
+                        <Button
+                          onClick={() => openAddInstruction(num)}
+                          variant="outline"
+                          size="sm"
+                          className="gap-2"
+                        >
+                          <Plus className="h-4 w-4" />
+                          Add Instruction
+                        </Button>
+                        <Button
+                          onClick={() => openAddQuestion(num)}
+                          disabled={part.questions.filter(q => q.type !== 'instruction').length >= 10}
+                          size="sm"
+                          className="gap-2"
+                        >
+                          <Plus className="h-4 w-4" />
+                          Add Question
+                        </Button>
+                      </div>
+                    </div>
+
+                    {part.questions.length === 0 ? (
+                      <div className="text-center py-8 text-muted-foreground">
+                        No questions added yet. Click "Add Question" or "Add Instruction" to get started.
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        {part.questions.map((question) => (
+                          question.type === 'instruction' ? (
+                            // Instruction Block
+                            <div
+                              key={question.questionNumber}
+                              className="flex items-start gap-3 p-4 bg-amber-500/10 border border-amber-500/30 rounded-lg"
+                            >
+                              <div className="flex items-center justify-center w-8 h-8 rounded-full bg-amber-500/20 text-amber-600 text-lg">
+                                📋
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <span className="text-xs px-2 py-0.5 rounded bg-amber-500/20 text-amber-700 font-medium">
+                                  Instruction
+                                </span>
+                                <p className="text-sm font-medium text-foreground mt-2">
+                                  {question.questionText}
+                                </p>
+                              </div>
+                              <div className="flex gap-2">
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => openEditQuestion(num, question)}
+                                >
+                                  Edit
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="text-destructive hover:text-destructive"
+                                  onClick={() => deleteQuestion(num, question.questionNumber)}
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            </div>
+                          ) : (
+                            // Regular Question
+                            <div
+                              key={question.questionNumber}
+                              className="flex items-start gap-3 p-4 bg-secondary/30 rounded-lg hover:bg-secondary/50 transition-colors"
+                            >
+                              <div className="flex items-center justify-center w-8 h-8 rounded-full bg-primary/10 text-primary font-semibold text-sm">
+                                {question.questionNumber}
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-2 mb-1">
+                                  <span className="text-xs px-2 py-0.5 rounded bg-accent/10 text-accent capitalize">
+                                    {question.type.replace('-', ' ')}
+                                  </span>
+                                </div>
+                                <p className="text-sm text-foreground line-clamp-2">
+                                  {question.questionText}
+                                </p>
+                                <p className="text-xs text-muted-foreground mt-1">
+                                  Answer: {question.correctAnswer}
+                                </p>
+                              </div>
+                              <div className="flex gap-2">
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => openEditQuestion(num, question)}
+                                >
+                                  Edit
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="text-destructive hover:text-destructive"
+                                  onClick={() => deleteQuestion(num, question.questionNumber)}
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            </div>
+                          )
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </TabsContent>
               );
             })}
-          </TabsList>
-
-          {[1, 2, 3, 4].map(num => {
-            const part = content?.listeningParts.find(p => p.partNumber === num);
-            if (!part) return null;
-
-            return (
-              <TabsContent key={num} value={String(num)} className="space-y-6">
-                {/* Questions Section */}
-                <div className="glass rounded-xl p-6 space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-lg font-semibold">
-                      <HelpCircle className="h-5 w-5 text-primary" />
-                      Questions ({part.questions.filter(q => q.type !== 'instruction').length}/10)
-                    </div>
-                    <div className="flex gap-2">
-                      <Button
-                        onClick={() => openAddInstruction(num)}
-                        variant="outline"
-                        size="sm"
-                        className="gap-2"
-                      >
-                        <Plus className="h-4 w-4" />
-                        Add Instruction
-                      </Button>
-                      <Button
-                        onClick={() => openAddQuestion(num)}
-                        disabled={part.questions.filter(q => q.type !== 'instruction').length >= 10}
-                        size="sm"
-                        className="gap-2"
-                      >
-                        <Plus className="h-4 w-4" />
-                        Add Question
-                      </Button>
-                    </div>
-                  </div>
-
-                  {part.questions.length === 0 ? (
-                    <div className="text-center py-8 text-muted-foreground">
-                      No questions added yet. Click "Add Question" or "Add Instruction" to get started.
-                    </div>
-                  ) : (
-                    <div className="space-y-3">
-                      {part.questions.map((question) => (
-                        question.type === 'instruction' ? (
-                          // Instruction Block
-                          <div
-                            key={question.questionNumber}
-                            className="flex items-start gap-3 p-4 bg-amber-500/10 border border-amber-500/30 rounded-lg"
-                          >
-                            <div className="flex items-center justify-center w-8 h-8 rounded-full bg-amber-500/20 text-amber-600 text-lg">
-                              📋
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <span className="text-xs px-2 py-0.5 rounded bg-amber-500/20 text-amber-700 font-medium">
-                                Instruction
-                              </span>
-                              <p className="text-sm font-medium text-foreground mt-2">
-                                {question.questionText}
-                              </p>
-                            </div>
-                            <div className="flex gap-2">
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => openEditQuestion(num, question)}
-                              >
-                                Edit
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="text-destructive hover:text-destructive"
-                                onClick={() => deleteQuestion(num, question.questionNumber)}
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            </div>
-                          </div>
-                        ) : (
-                          // Regular Question
-                          <div
-                            key={question.questionNumber}
-                            className="flex items-start gap-3 p-4 bg-secondary/30 rounded-lg hover:bg-secondary/50 transition-colors"
-                          >
-                            <div className="flex items-center justify-center w-8 h-8 rounded-full bg-primary/10 text-primary font-semibold text-sm">
-                              {question.questionNumber}
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-center gap-2 mb-1">
-                                <span className="text-xs px-2 py-0.5 rounded bg-accent/10 text-accent capitalize">
-                                  {question.type.replace('-', ' ')}
-                                </span>
-                              </div>
-                              <p className="text-sm text-foreground line-clamp-2">
-                                {question.questionText}
-                              </p>
-                              <p className="text-xs text-muted-foreground mt-1">
-                                Answer: {question.correctAnswer}
-                              </p>
-                            </div>
-                            <div className="flex gap-2">
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => openEditQuestion(num, question)}
-                              >
-                                Edit
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="text-destructive hover:text-destructive"
-                                onClick={() => deleteQuestion(num, question.questionNumber)}
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            </div>
-                          </div>
-                        )
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </TabsContent>
-            );
-          })}
-        </Tabs>
+          </Tabs>
         </div>
       </div>
 
@@ -792,7 +920,7 @@ const ManageListeningPage = () => {
               <Textarea
                 value={questionForm.questionText || ''}
                 onChange={(e) => setQuestionForm({ ...questionForm, questionText: e.target.value })}
-                placeholder={questionForm.type === 'instruction' 
+                placeholder={questionForm.type === 'instruction'
                   ? 'e.g., Questions 11–14: Multiple Choice. Choose the correct letter, A, B, or C.'
                   : 'Enter the question...'
                 }
@@ -807,10 +935,10 @@ const ManageListeningPage = () => {
                 <div className="space-y-2">
                   {(questionForm.options || []).map((option, idx) => {
                     const optionLetter = String.fromCharCode(65 + idx);
-                    const isCorrect = questionForm.type === 'mcq' 
+                    const isCorrect = questionForm.type === 'mcq'
                       ? questionForm.correctAnswer?.toUpperCase() === optionLetter
                       : questionForm.correctAnswer?.toUpperCase().split(',').map(s => s.trim()).includes(optionLetter);
-                    
+
                     return (
                       <div key={idx} className="flex gap-2 items-center">
                         {/* Clickable correct answer indicator */}
@@ -831,11 +959,10 @@ const ManageListeningPage = () => {
                               setQuestionForm({ ...questionForm, correctAnswer: current.sort().join(', ') });
                             }
                           }}
-                          className={`flex items-center justify-center w-8 h-8 rounded-full border-2 transition-all ${
-                            isCorrect 
-                              ? 'bg-green-500 border-green-500 text-white' 
-                              : 'border-gray-300 text-gray-400 hover:border-green-400 hover:text-green-500'
-                          }`}
+                          className={`flex items-center justify-center w-8 h-8 rounded-full border-2 transition-all ${isCorrect
+                            ? 'bg-green-500 border-green-500 text-white'
+                            : 'border-gray-300 text-gray-400 hover:border-green-400 hover:text-green-500'
+                            }`}
                           title={isCorrect ? 'This is the correct answer' : 'Click to mark as correct'}
                         >
                           {isCorrect ? (
@@ -907,8 +1034,8 @@ const ManageListeningPage = () => {
                     questionForm.type === 'mcq'
                       ? 'Enter option letter (e.g., A, B, C)'
                       : questionForm.type === 'multiple-selection'
-                      ? 'Enter options separated by comma (e.g., A, C)'
-                      : 'Enter the correct answer'
+                        ? 'Enter options separated by comma (e.g., A, C)'
+                        : 'Enter the correct answer'
                   }
                 />
                 <p className="text-xs text-muted-foreground">
