@@ -62,7 +62,7 @@ const EvaluationPage = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { toast } = useToast();
-  
+
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [assessment, setAssessment] = useState<AssessmentData | null>(null);
@@ -82,17 +82,43 @@ const EvaluationPage = () => {
     fetchAssessmentData();
   }, [id]);
 
+  useEffect(() => {
+    setEvaluation(prev => {
+      const listening = prev.listeningScore.manual ?? prev.listeningScore.auto ?? 0;
+      const reading = prev.readingScore.manual ?? prev.readingScore.auto ?? 0;
+      const writing = prev.writingScore.overall ?? 0;
+
+      let total = 0;
+      let count = 0;
+
+      if (listening > 0) { total += listening; count++; }
+      if (reading > 0) { total += reading; count++; }
+      if (writing > 0) { total += writing; count++; }
+
+      const newOverallBand = count > 0 ? Math.round((total / count) * 2) / 2 : null;
+
+      if (prev.overallBand !== newOverallBand) {
+        return { ...prev, overallBand: newOverallBand };
+      }
+      return prev;
+    });
+  }, [
+    evaluation.listeningScore.manual, evaluation.listeningScore.auto,
+    evaluation.readingScore.manual, evaluation.readingScore.auto,
+    evaluation.writingScore.overall
+  ]);
+
   const fetchAssessmentData = async () => {
     try {
       const response = await fetch(`${API_URL}/api/evaluations/${id}`);
       const data = await response.json();
-      
+
       if (data.success) {
         setAssessment(data.data.assessment);
         setListeningQuestions(data.data.listeningQuestions);
         setReadingQuestions(data.data.readingQuestions);
         setWritingTasks(data.data.writingTasks);
-        
+
         if (data.data.assessment.evaluation) {
           setEvaluation(data.data.assessment.evaluation);
         }
@@ -115,7 +141,7 @@ const EvaluationPage = () => {
         method: 'POST',
       });
       const data = await response.json();
-      
+
       if (data.success) {
         setEvaluation(data.data);
         toast({
@@ -141,7 +167,7 @@ const EvaluationPage = () => {
         body: JSON.stringify({ evaluation }),
       });
       const data = await response.json();
-      
+
       if (data.success) {
         setEvaluation(data.data);
         toast({
@@ -168,22 +194,22 @@ const EvaluationPage = () => {
         isCorrect: !details[answerKey]?.isCorrect,
         overridden: true,
       };
-      
+
       // Recalculate correct answers
       const correctCount = Object.values(details).filter(d => d.isCorrect).length;
       const totalQuestions = section === 'listening' ? listeningQuestions.length : readingQuestions.length;
       const newBand = calculateBandScore(correctCount, totalQuestions);
-      
-      const newScores = section === 'listening' 
+
+      const newScores = section === 'listening'
         ? {
-            listeningScore: { ...prev.listeningScore, correctAnswers: correctCount, manual: newBand },
-            readingScore: prev.readingScore,
-          }
+          listeningScore: { ...prev.listeningScore, correctAnswers: correctCount, manual: newBand },
+          readingScore: prev.readingScore,
+        }
         : {
-            listeningScore: prev.listeningScore,
-            readingScore: { ...prev.readingScore, correctAnswers: correctCount, manual: newBand },
-          };
-      
+          listeningScore: prev.listeningScore,
+          readingScore: { ...prev.readingScore, correctAnswers: correctCount, manual: newBand },
+        };
+
       return {
         ...prev,
         answerDetails: { ...prev.answerDetails, [section]: details },
@@ -213,7 +239,7 @@ const EvaluationPage = () => {
 
   const renderQuestionCard = (q: Question, section: 'listening' | 'reading') => {
     const answerDetail = evaluation.answerDetails[section]?.[q.answerKey];
-    const isCorrect = answerDetail?.isCorrect ?? 
+    const isCorrect = answerDetail?.isCorrect ??
       (q.userAnswer.toLowerCase().trim() === q.correctAnswer.toLowerCase().trim());
     const isOverridden = answerDetail?.overridden;
 
@@ -227,7 +253,7 @@ const EvaluationPage = () => {
               {isOverridden && <span className="text-xs px-2 py-0.5 rounded bg-yellow-500/20 text-yellow-600">Overridden</span>}
             </div>
             <p className="text-sm text-muted-foreground mb-3">{q.questionText}</p>
-            
+
             <div className="grid grid-cols-2 gap-4 text-sm">
               <div>
                 <p className="text-muted-foreground">User's Answer</p>
@@ -241,7 +267,7 @@ const EvaluationPage = () => {
               </div>
             </div>
           </div>
-          
+
           <Button
             variant="outline"
             size="sm"
@@ -382,12 +408,12 @@ const EvaluationPage = () => {
                     />
                   </div>
                 </div>
-                
+
                 <div className="mb-4">
                   <p className="text-sm text-muted-foreground mb-2">Prompt:</p>
                   <p className="text-sm bg-secondary/50 p-3 rounded">{task.prompt}</p>
                 </div>
-                
+
                 <div>
                   <p className="text-sm text-muted-foreground mb-2">Student's Response ({task.userAnswer?.split(/\s+/).length || 0} words):</p>
                   <div className="bg-secondary/30 p-4 rounded max-h-64 overflow-y-auto">
